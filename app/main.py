@@ -22,10 +22,12 @@ from app.display import (
     format_time_label,
 )
 from app.logging_setup import configure_logging
+from app.lights import LightController
 from app.routes import (
     calendar_router,
     calendar_view_router,
     dashboard_router,
+    lights_router,
     logs_router,
     settings_router,
     sounds_router,
@@ -50,12 +52,14 @@ audio.set_output_device(database.get_setting("audio_output_device", "auto"))
 calendar_client = GoogleCalendarClient(config)
 ics_calendar_client = IcsCalendarClient(config)
 sound_mixer = SoundMixManager(config.paths.root / "mixes")
+light_controller = LightController()
 scheduler = SoundMaskScheduler(
     database,
     audio,
     calendar_client,
     ics_calendar_client,
     sound_mixer,
+    light_controller,
 )
 logger = logging.getLogger(__name__)
 
@@ -87,9 +91,11 @@ app.state.audio = audio
 app.state.calendar_client = calendar_client
 app.state.ics_calendar_client = ics_calendar_client
 app.state.sound_mixer = sound_mixer
+app.state.light_controller = light_controller
 
 app.include_router(dashboard_router)
 app.include_router(calendar_view_router)
+app.include_router(lights_router)
 app.include_router(logs_router)
 app.include_router(settings_router)
 app.include_router(sounds_router)

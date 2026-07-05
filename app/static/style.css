@@ -1129,6 +1129,52 @@ code {
   align-items: start;
 }
 
+.lights-enable-toggle {
+  align-self: center;
+}
+
+.lights-scene-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 1rem;
+}
+
+.light-scene-card {
+  display: grid;
+  gap: 0.9rem;
+  padding: 1rem;
+  border-radius: 20px;
+  border: 1px solid rgba(102, 127, 162, 0.16);
+  background: rgba(248, 251, 255, 0.8);
+}
+
+.light-scene-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  gap: 0.75rem;
+}
+
+.light-scene-card h3 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.light-scene-card p {
+  margin: 0.18rem 0 0;
+}
+
+.light-scene-form-grid {
+  grid-template-columns: 120px minmax(0, 1fr);
+}
+
+.color-field input[type="color"] {
+  width: 100%;
+  min-height: 48px;
+  padding: 0.35rem;
+  cursor: pointer;
+}
+
 .builder-preset-field {
   align-items: start;
 }

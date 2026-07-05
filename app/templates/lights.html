@@ -1,0 +1,145 @@
+{% extends 'base.html' %}
+{% block title %}Lights | SoundMask{% endblock %}
+{% block content %}
+<section class="panel stack">
+  <div class="section-heading">
+    <div>
+      <p class="eyebrow">Lights</p>
+      <h1>Session lighting control</h1>
+    </div>
+    <p class="muted">Drive the USB-connected ESP32-C3 light controller so your addressable LEDs change color automatically during sessions.</p>
+  </div>
+  {% if lights_message %}
+  <section class="banner info-banner">
+    <strong>Lights update</strong>
+    <p class="muted">{{ lights_message }}</p>
+  </section>
+  {% endif %}
+  {% if not light_status.serial_supported %}
+  <section class="banner warning-banner">
+    <strong>USB serial support is unavailable</strong>
+    <p class="muted">Install the app with the latest dependencies so SoundMask can talk to the ESP32-C3 over USB serial.</p>
+  </section>
+  {% endif %}
+</section>
+
+<form action="/lights" method="post" class="stack">
+  <section class="panel stack">
+    <div class="section-heading">
+      <div>
+        <p class="eyebrow">Connection</p>
+        <h2>Controller hardware</h2>
+      </div>
+      <label class="checkbox lights-enable-toggle">
+        <input type="checkbox" name="lights_enabled" {% if settings.lights_enabled %}checked{% endif %} />
+        Enable lights
+      </label>
+    </div>
+    <div class="form-grid">
+      <label>
+        USB serial port
+        <input list="lights-port-options" name="lights_serial_port" value="{{ settings.lights_serial_port }}" placeholder="auto" spellcheck="false" />
+        <datalist id="lights-port-options">
+          <option value="auto">Auto-detect the ESP32-C3</option>
+          {% for port in light_status.available_ports %}
+          <option value="{{ port.device }}">{{ port.label }}</option>
+          {% endfor %}
+        </datalist>
+      </label>
+      <label>
+        Baud rate
+        <input type="number" name="lights_baud_rate" min="9600" max="921600" value="{{ settings.lights_baud_rate }}" />
+      </label>
+      <label>
+        LED count
+        <input type="number" name="lights_led_count" min="1" max="300" value="{{ settings.lights_led_count }}" />
+      </label>
+      <label>
+        Brightness %
+        <input type="number" name="lights_brightness_percent" min="0" max="100" value="{{ settings.lights_brightness_percent }}" />
+      </label>
+      <label>
+        Animation speed / transition ms
+        <input type="number" name="lights_transition_ms" min="100" max="5000" value="{{ settings.lights_transition_ms }}" />
+      </label>
+    </div>
+    <div class="status-stack">
+      <div class="status-row">
+        <span>Resolved port</span>
+        <strong>{{ light_status.resolved_port or 'Not detected yet' }}</strong>
+      </div>
+      <div class="status-row">
+        <span>Last scene</span>
+        <strong>{{ light_status.last_scene or 'None yet' }}</strong>
+      </div>
+      <div class="status-row">
+        <span>Last command</span>
+        <strong>{{ light_status.last_command_at|datetime_label if light_status.last_command_at else 'Not sent yet' }}</strong>
+      </div>
+      <div class="status-row">
+        <span>Controller status</span>
+        <strong>{{ light_status.last_message }}</strong>
+      </div>
+      {% if light_status.last_error %}
+      <div class="status-row">
+        <span>Last error</span>
+        <strong>{{ light_status.last_error }}</strong>
+      </div>
+      {% endif %}
+    </div>
+    <div class="button-row">
+      <button type="submit">Save Lights Settings</button>
+    </div>
+  </section>
+
+  <section class="panel stack">
+    <div class="section-heading">
+      <div>
+        <p class="eyebrow">Scenes</p>
+        <h2>Colors and effects</h2>
+      </div>
+    </div>
+    <div class="lights-scene-grid">
+      {% for scene_key, scene_label in light_scenes %}
+      <article class="light-scene-card">
+        <div class="light-scene-card-top">
+          <div>
+            <h3>{{ scene_label }}</h3>
+            <p class="muted small-text">What the LEDs should look like in this state.</p>
+          </div>
+          <button type="submit" formaction="/lights/preview" name="scene" value="{{ scene_key }}" class="secondary">Preview</button>
+        </div>
+        <div class="form-grid light-scene-form-grid">
+          <label class="color-field">
+            Color
+            <input type="color" name="lights_{{ scene_key }}_color" value="{{ settings['lights_' ~ scene_key ~ '_color'] }}" />
+          </label>
+          <label>
+            Effect
+            <select name="lights_{{ scene_key }}_effect">
+              {% for effect_value, effect_label in light_effect_choices %}
+              <option value="{{ effect_value }}" {% if settings['lights_' ~ scene_key ~ '_effect'] == effect_value %}selected{% endif %}>{{ effect_label }}</option>
+              {% endfor %}
+            </select>
+          </label>
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+    <div class="button-row">
+      <button type="submit">Save Scene Settings</button>
+      <button type="submit" formaction="/lights/preview" name="scene" value="off" class="secondary">Lights Off</button>
+    </div>
+  </section>
+</form>
+
+<section class="panel stack">
+  <div class="section-heading">
+    <div>
+      <p class="eyebrow">Firmware</p>
+      <h2>ESP32-C3 companion sketch</h2>
+    </div>
+  </div>
+  <p class="muted">SoundMask now includes an ESP32 light-controller sketch at <code>firmware/esp32_c3_light_controller/esp32_c3_light_controller.ino</code>. Flash that sketch to the board, connect your addressable LED strip, then return here to choose the session colors.</p>
+</section>
+{% endblock %}

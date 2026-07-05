@@ -8,6 +8,19 @@ The format is inspired by Keep a Changelog, with an `Unreleased` section at the 
 
 - Update this section as work lands, then roll the notes into the next versioned release.
 
+## [0.1.16] - 2026-07-04
+
+### Added
+
+- Added a new `Lights` page for configuring USB-connected session lighting with scene-specific colors, effects, brightness, and transition timing.
+- Added built-in support for ESP32-C3 serial light controllers, including an example firmware sketch for addressable LEDs.
+- Added automated light-scene switching so the appliance can show distinct states for live sessions, manual playback, mute, idle, and playback errors.
+
+### Changed
+
+- Updated Linux installs to add the `soundmask` service user to the `dialout` group so common USB serial devices can be opened without extra manual setup.
+- Documented the light-controller setup flow in the README, including firmware flashing and serial troubleshooting steps.
+
 ## [0.1.15] - 2026-07-01
 
 ### Added

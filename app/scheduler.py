@@ -10,6 +10,7 @@ from apscheduler.schedulers.background import BackgroundScheduler
 from app.audio import AudioManager, DEFAULT_VOLUME_PERCENT
 from app.calendar_client import GoogleCalendarClient, IcsCalendarClient
 from app.db import Database, utcnow_iso
+from app.lights import LightController, resolve_runtime_light_scene
 from app.models import ManualState, TriggerBlock
 from app.sound_mixer import SoundMixManager
 from app.timezones import resolve_timezone
@@ -35,12 +36,14 @@ class SoundMaskScheduler:
         calendar_client: GoogleCalendarClient,
         ics_calendar_client: IcsCalendarClient,
         sound_mixer: SoundMixManager,
+        lights_controller: LightController | None = None,
     ):
         self.db = db
         self.audio = audio
         self.calendar_client = calendar_client
         self.ics_calendar_client = ics_calendar_client
         self.sound_mixer = sound_mixer
+        self.lights_controller = lights_controller
         self.scheduler = BackgroundScheduler(timezone="UTC")
         self.current_blocks: list[TriggerBlock] = []
         self.calendar_blocks: list[TriggerBlock] = []
@@ -194,6 +197,21 @@ class SoundMaskScheduler:
             )
         else:
             self.audio.stop(int(settings.get("fade_out_seconds", 0)))
+        audio_status = self.audio.status()
+        lights_scene = resolve_runtime_light_scene(
+            lights_enabled=bool(settings.get("lights_enabled", False)),
+            audio_error=bool(audio_status.get("error")),
+            muted=bool(
+                manual_state.mute_until and manual_state.mute_until > now
+            ),
+            manual_active=bool(
+                manual_state.manual_play_until
+                and manual_state.manual_play_until > now
+            ),
+            session_active=bool(decision.should_play),
+        )
+        if self.lights_controller is not None:
+            self.lights_controller.sync_runtime_state(settings, lights_scene)
         self.db.set_state(
             "status_snapshot",
             {

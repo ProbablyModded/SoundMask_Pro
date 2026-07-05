@@ -89,6 +89,9 @@ fi
 if getent group audio >/dev/null 2>&1; then
   run_as_root usermod -a -G audio "$APP_USER"
 fi
+if getent group dialout >/dev/null 2>&1; then
+  run_as_root usermod -a -G dialout "$APP_USER"
+fi
 
 run_as_root install -d -m 0755 "$APP_ROOT"
 if [[ "$SOURCE_ROOT" != "$APP_ROOT" ]]; then

@@ -9,6 +9,7 @@ from typing import Any, Iterator
 from uuid import uuid4
 
 from app.config import AppConfig
+from app.lights import LIGHT_DEFAULT_SETTINGS
 from app.models import (
     CalendarAccount,
     ResolvedSoundMixLayer,
@@ -40,6 +41,7 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "fade_out_seconds": 3,
     "manual_play_duration_minutes": 60,
     "debug_store_event_summaries": False,
+    **LIGHT_DEFAULT_SETTINGS,
 }
 
 

@@ -1,0 +1,356 @@
+from __future__ import annotations
+
+import json
+import logging
+from datetime import datetime, timezone
+from threading import RLock
+from typing import Any
+
+try:
+    import serial
+    from serial.tools import list_ports
+except ImportError:  # pragma: no cover - exercised indirectly when dependency missing
+    serial = None
+    list_ports = None
+
+
+logger = logging.getLogger(__name__)
+
+
+LIGHT_EFFECT_CHOICES: list[tuple[str, str]] = [
+    ("off", "Off"),
+    ("solid", "Solid"),
+    ("pulse", "Pulse"),
+    ("rainbow", "Rainbow"),
+]
+LIGHT_SCENES: list[tuple[str, str]] = [
+    ("session", "In Session"),
+    ("manual", "Manual Play"),
+    ("muted", "Muted Session"),
+    ("idle", "Idle"),
+    ("error", "Error"),
+]
+
+LIGHT_DEFAULT_SETTINGS: dict[str, Any] = {
+    "lights_enabled": False,
+    "lights_serial_port": "auto",
+    "lights_baud_rate": 115200,
+    "lights_led_count": 30,
+    "lights_brightness_percent": 60,
+    "lights_transition_ms": 700,
+    "lights_session_color": "#2d9bf0",
+    "lights_session_effect": "solid",
+    "lights_manual_color": "#18a957",
+    "lights_manual_effect": "solid",
+    "lights_muted_color": "#f5b942",
+    "lights_muted_effect": "pulse",
+    "lights_idle_color": "#000000",
+    "lights_idle_effect": "off",
+    "lights_error_color": "#d94f45",
+    "lights_error_effect": "pulse",
+}
+
+
+def utcnow_iso() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def normalize_light_port(raw_value: Any) -> str:
+    value = str(raw_value or "auto").strip()
+    return value or "auto"
+
+
+def normalize_light_effect(raw_value: Any, default: str = "solid") -> str:
+    value = str(raw_value or default).strip().lower()
+    valid_values = {item[0] for item in LIGHT_EFFECT_CHOICES}
+    return value if value in valid_values else default
+
+
+def normalize_light_color(raw_value: Any, default: str = "#000000") -> str:
+    value = str(raw_value or default).strip().upper()
+    if not value:
+        return default
+    if not value.startswith("#"):
+        value = f"#{value}"
+    if len(value) != 7:
+        return default
+    try:
+        int(value[1:], 16)
+    except ValueError:
+        return default
+    return value
+
+
+def normalize_light_int(
+    raw_value: Any,
+    *,
+    minimum: int,
+    maximum: int,
+    default: int,
+) -> int:
+    try:
+        value = int(raw_value)
+    except (TypeError, ValueError):
+        return default
+    return max(minimum, min(maximum, value))
+
+
+def normalize_light_settings(settings: dict[str, Any]) -> dict[str, Any]:
+    normalized = dict(LIGHT_DEFAULT_SETTINGS)
+    normalized.update(settings)
+    normalized["lights_enabled"] = bool(normalized.get("lights_enabled", False))
+    normalized["lights_serial_port"] = normalize_light_port(
+        normalized.get("lights_serial_port", "auto")
+    )
+    normalized["lights_baud_rate"] = normalize_light_int(
+        normalized.get("lights_baud_rate"),
+        minimum=9600,
+        maximum=921600,
+        default=int(LIGHT_DEFAULT_SETTINGS["lights_baud_rate"]),
+    )
+    normalized["lights_led_count"] = normalize_light_int(
+        normalized.get("lights_led_count"),
+        minimum=1,
+        maximum=300,
+        default=int(LIGHT_DEFAULT_SETTINGS["lights_led_count"]),
+    )
+    normalized["lights_brightness_percent"] = normalize_light_int(
+        normalized.get("lights_brightness_percent"),
+        minimum=0,
+        maximum=100,
+        default=int(LIGHT_DEFAULT_SETTINGS["lights_brightness_percent"]),
+    )
+    normalized["lights_transition_ms"] = normalize_light_int(
+        normalized.get("lights_transition_ms"),
+        minimum=100,
+        maximum=5000,
+        default=int(LIGHT_DEFAULT_SETTINGS["lights_transition_ms"]),
+    )
+    for scene_key, _label in LIGHT_SCENES:
+        normalized[f"lights_{scene_key}_color"] = normalize_light_color(
+            normalized.get(f"lights_{scene_key}_color"),
+            default=str(LIGHT_DEFAULT_SETTINGS[f"lights_{scene_key}_color"]),
+        )
+        normalized[f"lights_{scene_key}_effect"] = normalize_light_effect(
+            normalized.get(f"lights_{scene_key}_effect"),
+            default=str(LIGHT_DEFAULT_SETTINGS[f"lights_{scene_key}_effect"]),
+        )
+    return normalized
+
+
+def build_light_scene_payload(
+    settings: dict[str, Any],
+    scene_key: str,
+) -> dict[str, Any]:
+    normalized = normalize_light_settings(settings)
+    if scene_key == "off":
+        return {
+            "command": "scene",
+            "scene": "off",
+            "power": False,
+            "effect": "off",
+            "color": "#000000",
+            "brightness": 0,
+            "led_count": normalized["lights_led_count"],
+            "transition_ms": normalized["lights_transition_ms"],
+        }
+    return {
+        "command": "scene",
+        "scene": scene_key,
+        "power": normalized["lights_enabled"],
+        "effect": normalized[f"lights_{scene_key}_effect"],
+        "color": normalized[f"lights_{scene_key}_color"],
+        "brightness": normalized["lights_brightness_percent"],
+        "led_count": normalized["lights_led_count"],
+        "transition_ms": normalized["lights_transition_ms"],
+    }
+
+
+def resolve_runtime_light_scene(
+    *,
+    lights_enabled: bool,
+    audio_error: bool,
+    muted: bool,
+    manual_active: bool,
+    session_active: bool,
+) -> str:
+    if not lights_enabled:
+        return "off"
+    if audio_error:
+        return "error"
+    if muted:
+        return "muted"
+    if manual_active and session_active:
+        return "manual"
+    if session_active:
+        return "session"
+    return "idle"
+
+
+class LightController:
+    def __init__(self) -> None:
+        self._lock = RLock()
+        self._last_error: str | None = None
+        self._last_message: str = "Lights have not been updated yet."
+        self._last_command_at: str | None = None
+        self._last_scene: str | None = None
+        self._last_payload: dict[str, Any] | None = None
+        self._last_port: str | None = None
+
+    def serial_supported(self) -> bool:
+        return serial is not None and list_ports is not None
+
+    def available_ports(self) -> list[dict[str, str | int | None]]:
+        if not self.serial_supported():
+            return []
+        ports: list[dict[str, str | int | None]] = []
+        for item in list_ports.comports():
+            description = item.description or "USB serial device"
+            label = f"{item.device} — {description}" if description != item.device else item.device
+            ports.append(
+                {
+                    "device": item.device,
+                    "label": label,
+                    "description": description,
+                    "manufacturer": getattr(item, "manufacturer", None),
+                    "vid": getattr(item, "vid", None),
+                    "pid": getattr(item, "pid", None),
+                }
+            )
+        return sorted(ports, key=lambda item: str(item["device"]))
+
+    def status(self, settings: dict[str, Any]) -> dict[str, Any]:
+        normalized = normalize_light_settings(settings)
+        ports = self.available_ports()
+        return {
+            "serial_supported": self.serial_supported(),
+            "available_ports": ports,
+            "configured_port": normalized["lights_serial_port"],
+            "resolved_port": self._resolve_port(normalized, ports),
+            "last_error": self._last_error,
+            "last_message": self._last_message,
+            "last_command_at": self._last_command_at,
+            "last_scene": self._last_scene,
+        }
+
+    def preview_scene(self, settings: dict[str, Any], scene_key: str) -> dict[str, Any]:
+        normalized = normalize_light_settings(settings)
+        if scene_key == "off":
+            return self.turn_off(normalized, force=True)
+        normalized["lights_enabled"] = True
+        return self._send_scene(normalized, scene_key, force=True)
+
+    def sync_runtime_state(self, settings: dict[str, Any], scene_key: str) -> dict[str, Any]:
+        normalized = normalize_light_settings(settings)
+        if scene_key == "off":
+            return self.turn_off(normalized)
+        return self._send_scene(normalized, scene_key, force=False)
+
+    def turn_off(self, settings: dict[str, Any], force: bool = False) -> dict[str, Any]:
+        normalized = normalize_light_settings(settings)
+        return self._send_payload(
+            normalized,
+            build_light_scene_payload(normalized, "off"),
+            scene_key="off",
+            force=force,
+        )
+
+    def _send_scene(
+        self,
+        settings: dict[str, Any],
+        scene_key: str,
+        *,
+        force: bool,
+    ) -> dict[str, Any]:
+        return self._send_payload(
+            settings,
+            build_light_scene_payload(settings, scene_key),
+            scene_key=scene_key,
+            force=force,
+        )
+
+    def _send_payload(
+        self,
+        settings: dict[str, Any],
+        payload: dict[str, Any],
+        *,
+        scene_key: str,
+        force: bool = False,
+    ) -> dict[str, Any]:
+        with self._lock:
+            if not self.serial_supported():
+                self._last_error = "Install pyserial to enable USB light control."
+                self._last_message = self._last_error
+                return {"ok": False, "message": self._last_error}
+
+            ports = self.available_ports()
+            resolved_port = self._resolve_port(settings, ports)
+            if not resolved_port:
+                self._last_error = (
+                    "No compatible USB serial light controller was detected. "
+                    "Choose a port manually or connect the ESP32-C3."
+                )
+                self._last_message = self._last_error
+                return {"ok": False, "message": self._last_error}
+
+            if (
+                not force
+                and self._last_port == resolved_port
+                and self._last_payload == payload
+            ):
+                return {"ok": True, "message": self._last_message}
+
+            baud_rate = int(settings["lights_baud_rate"])
+            try:
+                with serial.Serial(
+                    resolved_port,
+                    baudrate=baud_rate,
+                    timeout=1,
+                    write_timeout=1,
+                ) as handle:
+                    handle.write((json.dumps(payload, separators=(",", ":")) + "\n").encode("utf-8"))
+                    handle.flush()
+            except Exception as exc:  # pragma: no cover - exercised via runtime integration
+                self._last_error = str(exc)
+                self._last_message = (
+                    f"Light controller update failed on {resolved_port}: {exc}"
+                )
+                logger.warning(self._last_message, exc_info=True)
+                return {"ok": False, "message": self._last_message}
+
+            self._last_port = resolved_port
+            self._last_payload = payload
+            self._last_scene = scene_key
+            self._last_error = None
+            self._last_command_at = utcnow_iso()
+            self._last_message = (
+                f"Sent the {scene_key} light scene to {resolved_port} at {baud_rate} baud."
+            )
+            return {"ok": True, "message": self._last_message}
+
+    def _resolve_port(
+        self,
+        settings: dict[str, Any],
+        ports: list[dict[str, str | int | None]],
+    ) -> str | None:
+        configured = normalize_light_port(settings.get("lights_serial_port", "auto"))
+        if configured != "auto":
+            return configured
+        if not ports:
+            return None
+
+        def score_port(item: dict[str, str | int | None]) -> int:
+            combined = " ".join(
+                str(item.get(key) or "").lower()
+                for key in ("device", "label", "description", "manufacturer")
+            )
+            if "esp32" in combined or "espressif" in combined:
+                return 100
+            if "jtag" in combined or "serial" in combined:
+                return 75
+            if "cp210" in combined or "ch340" in combined or "usb" in combined:
+                return 50
+            return 10
+
+        preferred = sorted(ports, key=score_port, reverse=True)
+        return str(preferred[0]["device"])
