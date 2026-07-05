@@ -7,8 +7,8 @@ from app.display import format_date_label
 from app.models import TriggerBlock
 from app.timezones import resolve_timezone
 
-CALENDAR_DEFAULT_START_HOUR = 8
-CALENDAR_DEFAULT_END_HOUR = 22
+CALENDAR_DEFAULT_START_HOUR = 7
+CALENDAR_DEFAULT_END_HOUR = 21
 CALENDAR_HOUR_HEIGHT_PX = 80
 
 
@@ -40,7 +40,7 @@ def time_label(value: datetime) -> str:
 def appointment_label(source: str) -> str:
     if source == "fake":
         return "Fake appointment"
-    return "Counseling appointment"
+    return "Appointment"
 
 
 def appointment_start(block: TriggerBlock) -> datetime:
@@ -329,13 +329,18 @@ def build_calendar_view(
     days: int = 4,
     timezone_name: str | None = None,
     start_on_week: bool = False,
+    week_offset: int = 0,
+    preferred_start_hour: int | None = None,
+    preferred_end_hour: int | None = None,
 ) -> dict[str, Any]:
     current_time = now or datetime.now(timezone.utc)
     local_tz = resolve_timezone(timezone_name)
     local_now = current_time.astimezone(local_tz)
     start_of_today = local_now.replace(hour=0, minute=0, second=0, microsecond=0)
     visible_window_start = (
-        start_of_week_sunday(local_now) if start_on_week else start_of_today
+        start_of_week_sunday(local_now) + timedelta(days=week_offset * 7)
+        if start_on_week
+        else start_of_today
     )
     visible_window_end = visible_window_start + timedelta(days=days)
     visible_blocks = [
@@ -346,26 +351,20 @@ def build_calendar_view(
             and appointment_start(block).astimezone(local_tz) < visible_window_end
         )
     ]
-    now_hour = local_now.hour + (1 if local_now.minute or local_now.second else 0)
-
-    earliest_hour = min(
-        (
-            appointment_start(block).astimezone(local_tz).hour
-            for block in visible_blocks
-        ),
-        default=CALENDAR_DEFAULT_START_HOUR,
+    fallback_start_hour = CALENDAR_DEFAULT_START_HOUR
+    fallback_end_hour = CALENDAR_DEFAULT_END_HOUR
+    visible_start_hour = (
+        fallback_start_hour
+        if preferred_start_hour is None
+        else max(0, min(23, preferred_start_hour))
     )
-    latest_end = max(
-        (
-            appointment_end(block).astimezone(local_tz)
-            for block in visible_blocks
-        ),
-        default=visible_window_start.replace(hour=CALENDAR_DEFAULT_END_HOUR),
+    visible_end_hour = (
+        fallback_end_hour
+        if preferred_end_hour is None
+        else max(1, min(24, preferred_end_hour))
     )
-    latest_hour = latest_end.hour + (1 if latest_end.minute or latest_end.second else 0)
-    visible_start_hour = min(CALENDAR_DEFAULT_START_HOUR, earliest_hour, local_now.hour)
-    visible_end_hour = max(CALENDAR_DEFAULT_END_HOUR, latest_hour, now_hour)
-    visible_end_hour = min(24, max(visible_start_hour + 8, visible_end_hour))
+    if visible_end_hour <= visible_start_hour:
+        visible_end_hour = min(24, visible_start_hour + 1)
     grid_height = (visible_end_hour - visible_start_hour) * CALENDAR_HOUR_HEIGHT_PX
 
     day_cards: list[dict[str, Any]] = []

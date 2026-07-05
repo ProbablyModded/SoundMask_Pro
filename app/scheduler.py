@@ -382,14 +382,62 @@ class SoundMaskScheduler:
         local_now = current_time.astimezone(
             resolve_timezone(str(settings.get("timezone_name", "system")))
         )
-        window_start = local_now.replace(
+        days_since_sunday = (local_now.weekday() + 1) % 7
+        week_start = (local_now - timedelta(days=days_since_sunday)).replace(
             hour=0,
             minute=0,
             second=0,
             microsecond=0,
-        ).astimezone(timezone.utc)
-        window_end = current_time + timedelta(hours=self.LOOKAHEAD_HOURS)
+        )
+        week_end = week_start + timedelta(days=7)
+        window_start = week_start.astimezone(timezone.utc)
+        window_end = max(
+            current_time + timedelta(hours=self.LOOKAHEAD_HOURS),
+            week_end.astimezone(timezone.utc),
+        )
         return window_start, window_end
+
+    def calendar_blocks_for_window(
+        self,
+        window_start: datetime,
+        window_end: datetime,
+    ) -> list[TriggerBlock]:
+        settings = self.db.get_settings()
+        trigger_mode = str(settings.get("trigger_mode", "fake"))
+        calendar_source = str(settings.get("calendar_source", "google"))
+
+        if trigger_mode == "fake":
+            return [
+                block
+                for block in self._load_fake_blocks()
+                if block.end_time > window_start and block.start_time < window_end
+            ]
+
+        if calendar_source == "ics":
+            blocks = self._load_ics_blocks(
+                trigger_mode,
+                window_start,
+                window_end,
+                settings,
+            )
+            return self._filter_blocks(blocks, settings)
+
+        if trigger_mode == "freebusy":
+            _playback_blocks, calendar_blocks = self._load_google_freebusy_blocks(
+                window_start,
+                window_end,
+                settings,
+            )
+            return calendar_blocks
+
+        blocks = self.calendar_client.fetch_title_match_blocks(
+            self.db.enabled_calendar_ids(),
+            window_start,
+            window_end,
+            self.db.get_title_rules(),
+            bool(settings.get("debug_store_event_summaries", False)),
+        )
+        return self._filter_blocks(blocks, settings)
 
     def _load_google_freebusy_blocks(
         self,

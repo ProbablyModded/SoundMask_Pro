@@ -84,7 +84,7 @@ def test_build_calendar_view_groups_blocks_by_day():
     assert len(view["days"]) == 3
     assert view["days"][0]["events"]
     assert view["days"][1]["events"]
-    assert view["days"][0]["events"][0]["title_label"] == "Counseling appointment"
+    assert view["days"][0]["events"][0]["title_label"] == "Appointment"
     assert view["has_blocks"] is True
 
 
@@ -238,3 +238,35 @@ def test_build_calendar_view_marks_past_current_and_future_events():
     assert statuses == ["past", "current", "future"]
     assert view["days"][0]["show_now_marker"] is True
     assert view["days"][0]["past_height_px"] > 0
+
+
+def test_build_calendar_view_shifts_week_when_offset_is_applied():
+    now = datetime(2026, 7, 1, 17, 30, tzinfo=timezone.utc)
+
+    view = build_calendar_view([], now=now, days=7, start_on_week=True, week_offset=1)
+
+    assert view["week_start_label"] == "July 5, 2026"
+    assert view["week_end_label"] == "July 11, 2026"
+
+
+def test_build_calendar_view_respects_preferred_visible_hours():
+    now = datetime(2026, 7, 1, 17, 30, tzinfo=timezone.utc)
+    blocks = [
+        TriggerBlock(
+            start_time=datetime(2026, 7, 1, 11, 0, tzinfo=timezone.utc),
+            end_time=datetime(2026, 7, 1, 23, 0, tzinfo=timezone.utc),
+            source="ics_title_match",
+        ),
+    ]
+
+    view = build_calendar_view(
+        blocks,
+        now=now,
+        days=1,
+        preferred_start_hour=7,
+        preferred_end_hour=21,
+    )
+
+    assert view["grid_height"] == 14 * 80
+    assert view["time_slots"][0]["label"] == "7:00 AM"
+    assert view["time_slots"][-1]["label"] == "9:00 PM"

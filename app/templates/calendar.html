@@ -28,6 +28,39 @@
   <p class="muted">Last sync status: {{ status.last_sync_message }}</p>
 </section>
 
+<section class="panel stack">
+  <div class="section-heading">
+    <div>
+      <p class="eyebrow">Calendar View</p>
+      <h2>Visible daily hours</h2>
+    </div>
+  </div>
+  <p class="muted">These hours control what the weekly calendar page displays each day.</p>
+  <form action="/calendar/display-hours" method="post" class="stack">
+    <div class="form-grid">
+      <label>
+        Show from
+        <select name="calendar_view_start_hour">
+          {% for hour in range(0, 24) %}
+          <option value="{{ hour }}" {% if settings.calendar_view_start_hour|int == hour %}selected{% endif %}>{{ (hour % 12) or 12 }}:00 {{ 'AM' if hour < 12 else 'PM' }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>
+        Show until
+        <select name="calendar_view_end_hour">
+          {% for hour in range(1, 25) %}
+          <option value="{{ hour }}" {% if settings.calendar_view_end_hour|int == hour %}selected{% endif %}>{{ (hour % 12) or 12 }}:00 {{ 'AM' if hour < 12 or hour == 24 else 'PM' }}</option>
+          {% endfor %}
+        </select>
+      </label>
+    </div>
+    <div class="button-row">
+      <button type="submit">Save Calendar Hours</button>
+    </div>
+  </form>
+</section>
+
 {% if settings.calendar_source == 'google' %}
 <section class="grid-two">
   <article class="panel stack">

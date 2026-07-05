@@ -649,6 +649,14 @@ code {
   background: rgba(255, 255, 255, 0.98);
 }
 
+.calendar-scroll-shell {
+  overflow-x: auto;
+}
+
+.calendar-grid-inner {
+  min-width: var(--calendar-grid-min-width);
+}
+
 .calendar-week-header,
 .calendar-week-grid {
   display: grid;
@@ -671,7 +679,8 @@ code {
 .calendar-weekdays,
 .calendar-columns {
   display: grid;
-  min-width: 880px;
+  min-width: 0;
+  grid-template-columns: var(--calendar-day-columns);
 }
 
 .calendar-weekday {
@@ -712,7 +721,6 @@ code {
 }
 
 .calendar-week-grid {
-  overflow-x: auto;
   background: rgba(255, 255, 255, 0.98);
 }
 

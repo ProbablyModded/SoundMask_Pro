@@ -11,6 +11,11 @@
     <p class="muted">This view mirrors your appointments at their original scheduled times. Playback still honors your start and end buffers behind the scenes.</p>
   </div>
   <div class="button-row">
+    <a class="button-link secondary" href="/calendar-view?week_offset={{ week_offset - 1 }}">&lt; Previous Week</a>
+    {% if week_offset != 0 %}
+    <a class="button-link secondary" href="/calendar-view">This Week</a>
+    {% endif %}
+    <a class="button-link secondary" href="/calendar-view?week_offset={{ week_offset + 1 }}">Next Week &gt;</a>
     <a class="button-link" href="/calendar">Open Calendar Settings</a>
     <form action="/calendar/sync-test" method="post">
       <button type="submit">Refresh Sync</button>
@@ -19,48 +24,64 @@
   <p class="muted">Last sync status: {{ status.last_sync_message }}{% if status.last_sync_at %} at {{ status.last_sync_at|datetime_label }}{% endif %}</p>
 </section>
 
-<section class="panel calendar-surface" style="--calendar-grid-height: {{ calendar_view.grid_height }}px;">
-  <div class="calendar-week-header">
-    <div class="calendar-timezone">{{ calendar_view.timezone_label }}</div>
-    <div class="calendar-weekdays" style="grid-template-columns: repeat({{ calendar_view.days|length }}, minmax(220px, 1fr));">
-      {% for day in calendar_view.days %}
-      <div class="calendar-weekday">
-        <span class="calendar-weekday-label">{{ day.day_label }}</span>
-        <span class="calendar-weekday-date {% if day.is_today %}current{% endif %}">{{ day.day_number }}</span>
-      </div>
-      {% endfor %}
-    </div>
+{% if calendar_fetch_error %}
+<section class="banner warning-banner">
+  <div>
+    <strong>Calendar warning</strong>
+    <p class="muted">{{ calendar_fetch_error }}</p>
   </div>
+</section>
+{% endif %}
 
-  <div class="calendar-week-grid">
-    <div class="calendar-time-column">
-      {% for slot in calendar_view.time_slots %}
-      <div class="calendar-time-marker" style="top: {{ slot.top_px }}px;">{{ slot.label }}</div>
-      {% endfor %}
-    </div>
+<section
+  class="panel calendar-surface"
+  style="--calendar-grid-height: {{ calendar_view.grid_height }}px; --calendar-day-columns: repeat({{ calendar_view.days|length }}, minmax(150px, 1fr)); --calendar-grid-min-width: calc(68px + ({{ calendar_view.days|length }} * 150px));"
+>
+  <div class="calendar-scroll-shell">
+    <div class="calendar-grid-inner">
+      <div class="calendar-week-header">
+        <div class="calendar-timezone">{{ calendar_view.timezone_label }}</div>
+        <div class="calendar-weekdays">
+          {% for day in calendar_view.days %}
+          <div class="calendar-weekday">
+            <span class="calendar-weekday-label">{{ day.day_label }}</span>
+            <span class="calendar-weekday-date {% if day.is_today %}current{% endif %}">{{ day.day_number }}</span>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
 
-    <div class="calendar-columns" style="grid-template-columns: repeat({{ calendar_view.days|length }}, minmax(220px, 1fr));">
-      {% for day in calendar_view.days %}
-      <article class="calendar-day-column {% if day.is_today %}today{% endif %} {% if day.is_past %}past-day{% endif %}">
-        {% for slot in calendar_view.time_slots %}
-        <div class="calendar-grid-line" style="top: {{ slot.top_px }}px;"></div>
-        {% endfor %}
-        {% if day.past_height_px > 0 %}
-        <div class="calendar-past-overlay" style="height: {{ day.past_height_px }}px;"></div>
-        {% endif %}
-        {% if day.show_now_marker %}
-        <div class="calendar-now-line" style="top: {{ day.now_marker_top_px }}px;">
-          <span class="calendar-now-dot"></span>
+      <div class="calendar-week-grid">
+        <div class="calendar-time-column">
+          {% for slot in calendar_view.time_slots %}
+          <div class="calendar-time-marker" style="top: {{ slot.top_px }}px;">{{ slot.label }}</div>
+          {% endfor %}
         </div>
-        {% endif %}
-        {% for event in day.events %}
-        <div class="calendar-event {{ event.status }} {% if event.active %}active{% endif %} {% if event.compact %}compact{% endif %}" style="top: {{ event.top_px }}px; height: {{ event.height_px }}px; left: calc({{ event.left_percent }}% + 4px); width: calc({{ event.width_percent }}% - 8px);">
-          <strong>{{ event.title_label }}</strong>
-          <span>{{ event.time_label }}</span>
+
+        <div class="calendar-columns">
+          {% for day in calendar_view.days %}
+          <article class="calendar-day-column {% if day.is_today %}today{% endif %} {% if day.is_past %}past-day{% endif %}">
+            {% for slot in calendar_view.time_slots %}
+            <div class="calendar-grid-line" style="top: {{ slot.top_px }}px;"></div>
+            {% endfor %}
+            {% if day.past_height_px > 0 %}
+            <div class="calendar-past-overlay" style="height: {{ day.past_height_px }}px;"></div>
+            {% endif %}
+            {% if day.show_now_marker %}
+            <div class="calendar-now-line" style="top: {{ day.now_marker_top_px }}px;">
+              <span class="calendar-now-dot"></span>
+            </div>
+            {% endif %}
+            {% for event in day.events %}
+            <div class="calendar-event {{ event.status }} {% if event.active %}active{% endif %} {% if event.compact %}compact{% endif %}" style="top: {{ event.top_px }}px; height: {{ event.height_px }}px; left: calc({{ event.left_percent }}% + 4px); width: calc({{ event.width_percent }}% - 8px);">
+              <strong>{{ event.title_label }}</strong>
+              <span>{{ event.time_label }}</span>
+            </div>
+            {% endfor %}
+          </article>
+          {% endfor %}
         </div>
-        {% endfor %}
-      </article>
-      {% endfor %}
+      </div>
     </div>
   </div>
 </section>

@@ -27,6 +27,8 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "trigger_mode": "fake",
     "calendar_source": "google",
     "calendar_sync_interval_seconds": 60,
+    "calendar_view_start_hour": 7,
+    "calendar_view_end_hour": 21,
     "start_buffer_minutes": 2,
     "end_buffer_minutes": 3,
     "ignore_all_day_events": True,

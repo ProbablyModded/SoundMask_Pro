@@ -330,7 +330,7 @@ def test_google_freebusy_uses_display_blocks_for_calendar_view(monkeypatch):
         assert len(scheduler.current_blocks) == 1
 
 
-def test_sync_window_bounds_start_at_local_day():
+def test_sync_window_bounds_cover_current_week_and_minimum_lookahead():
     with TemporaryDirectory() as temp_dir:
         paths = AppPaths(
             root=temp_dir,
@@ -365,8 +365,75 @@ def test_sync_window_bounds_start_at_local_day():
             now=now,
         )
 
-        assert window_start == datetime(2026, 6, 30, 4, 0, tzinfo=timezone.utc)
-        assert window_end == now + timedelta(hours=scheduler.LOOKAHEAD_HOURS)
+        assert window_start == datetime(2026, 6, 28, 4, 0, tzinfo=timezone.utc)
+        assert window_end == datetime(2026, 7, 5, 4, 0, tzinfo=timezone.utc)
+
+
+def test_calendar_blocks_for_window_uses_requested_range(monkeypatch):
+    with TemporaryDirectory() as temp_dir:
+        paths = AppPaths(
+            root=temp_dir,
+            database=f"{temp_dir}/SoundMask.sqlite",
+            sounds=f"{temp_dir}/sounds",
+            tokens=f"{temp_dir}/tokens",
+            logs=f"{temp_dir}/logs",
+        )
+        config = AppConfig(
+            env="test",
+            host="127.0.0.1",
+            port=8080,
+            session_secret="test-secret",
+            google_client_secret=None,
+            paths=paths,
+        )
+        for folder in (paths.root, paths.sounds, paths.tokens, paths.logs):
+            Path(folder).mkdir(parents=True, exist_ok=True)
+
+        db = init_db(config)
+        db.set_setting("trigger_mode", "freebusy")
+        db.set_setting("calendar_source", "google")
+        db.upsert_calendar("primary", "Primary", enabled=True)
+
+        scheduler = SoundMaskScheduler(
+            db,
+            AudioManager(Path(paths.logs) / "mpv.sock"),
+            GoogleCalendarClient(config),
+            IcsCalendarClient(config),
+            SoundMixManager(Path(paths.root) / "mixes"),
+        )
+        requested_window: dict[str, datetime] = {}
+        display_blocks = [
+            TriggerBlock(
+                start_time=datetime(2026, 7, 5, 16, 0, tzinfo=timezone.utc),
+                end_time=datetime(2026, 7, 5, 17, 0, tzinfo=timezone.utc),
+                source="freebusy",
+            )
+        ]
+
+        def fake_display(calendar_ids, time_min, time_max):
+            requested_window["start"] = time_min
+            requested_window["end"] = time_max
+            return display_blocks
+
+        monkeypatch.setattr(
+            scheduler.calendar_client,
+            "fetch_display_blocks",
+            fake_display,
+        )
+        monkeypatch.setattr(
+            scheduler.calendar_client,
+            "fetch_freebusy_blocks",
+            lambda calendar_ids, time_min, time_max: display_blocks,
+        )
+
+        result = scheduler.calendar_blocks_for_window(
+            datetime(2026, 7, 5, 4, 0, tzinfo=timezone.utc),
+            datetime(2026, 7, 12, 4, 0, tzinfo=timezone.utc),
+        )
+
+        assert requested_window["start"] == datetime(2026, 7, 5, 4, 0, tzinfo=timezone.utc)
+        assert requested_window["end"] == datetime(2026, 7, 12, 4, 0, tzinfo=timezone.utc)
+        assert result == display_blocks
 
 
 def test_current_session_mute_until_tracks_the_active_appointment_window():

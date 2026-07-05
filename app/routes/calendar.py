@@ -104,6 +104,22 @@ async def sync_test(request: Request) -> RedirectResponse:
     return RedirectResponse(url="/calendar", status_code=303)
 
 
+@router.post("/display-hours")
+@login_required
+async def update_calendar_display_hours(
+    request: Request,
+    calendar_view_start_hour: int = Form(...),
+    calendar_view_end_hour: int = Form(...),
+) -> RedirectResponse:
+    start_hour = max(0, min(23, calendar_view_start_hour))
+    end_hour = max(1, min(24, calendar_view_end_hour))
+    if end_hour <= start_hour:
+        end_hour = min(24, start_hour + 1)
+    request.app.state.db.set_setting("calendar_view_start_hour", start_hour)
+    request.app.state.db.set_setting("calendar_view_end_hour", end_hour)
+    return RedirectResponse(url="/calendar", status_code=303)
+
+
 @router.post("/calendar-id")
 @login_required
 async def add_calendar_id(
