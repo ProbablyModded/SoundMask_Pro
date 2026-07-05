@@ -6,7 +6,17 @@ The format is inspired by Keep a Changelog, with an `Unreleased` section at the 
 
 ## [Unreleased]
 
-- Update this section as work lands, then roll the notes into the next versioned release.
+### Added
+
+- Added a `Clear All` control to the Sounds library so all selected layer checkboxes can be cleared in one click before saving a new mix.
+
+### Changed
+
+- Updated the Calendar page to show the full current week from Sunday through Saturday instead of a shorter rolling view.
+
+### Fixed
+
+- Improved calendar state styling so past time is greyed out, completed sessions render in dark grey with white text, and current sessions render in red with white text alongside a live current-time bar.
 
 ## [0.1.16] - 2026-07-04
 

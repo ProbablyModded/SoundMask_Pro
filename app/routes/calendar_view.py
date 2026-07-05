@@ -20,7 +20,9 @@ async def calendar_view_page(request: Request) -> HTMLResponse:
         {
             "calendar_view": build_calendar_view(
                 list(scheduler.calendar_blocks),
+                days=7,
                 timezone_name=settings.get("timezone_name"),
+                start_on_week=True,
             ),
             "status": scheduler.get_status(),
         },

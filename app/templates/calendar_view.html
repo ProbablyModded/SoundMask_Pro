@@ -6,6 +6,7 @@
     <div>
       <p class="eyebrow">Calendar</p>
       <h1>Synced appointment view</h1>
+      <p class="muted">Week of {{ calendar_view.week_start_label }} to {{ calendar_view.week_end_label }}</p>
     </div>
     <p class="muted">This view mirrors your appointments at their original scheduled times. Playback still honors your start and end buffers behind the scenes.</p>
   </div>
@@ -40,12 +41,20 @@
 
     <div class="calendar-columns" style="grid-template-columns: repeat({{ calendar_view.days|length }}, minmax(220px, 1fr));">
       {% for day in calendar_view.days %}
-      <article class="calendar-day-column {% if day.is_today %}today{% endif %}">
+      <article class="calendar-day-column {% if day.is_today %}today{% endif %} {% if day.is_past %}past-day{% endif %}">
         {% for slot in calendar_view.time_slots %}
         <div class="calendar-grid-line" style="top: {{ slot.top_px }}px;"></div>
         {% endfor %}
+        {% if day.past_height_px > 0 %}
+        <div class="calendar-past-overlay" style="height: {{ day.past_height_px }}px;"></div>
+        {% endif %}
+        {% if day.show_now_marker %}
+        <div class="calendar-now-line" style="top: {{ day.now_marker_top_px }}px;">
+          <span class="calendar-now-dot"></span>
+        </div>
+        {% endif %}
         {% for event in day.events %}
-        <div class="calendar-event {% if event.active %}active{% endif %} {% if event.compact %}compact{% endif %}" style="top: {{ event.top_px }}px; height: {{ event.height_px }}px; left: calc({{ event.left_percent }}% + 4px); width: calc({{ event.width_percent }}% - 8px);">
+        <div class="calendar-event {{ event.status }} {% if event.active %}active{% endif %} {% if event.compact %}compact{% endif %}" style="top: {{ event.top_px }}px; height: {{ event.height_px }}px; left: calc({{ event.left_percent }}% + 4px); width: calc({{ event.width_percent }}% - 8px);">
           <strong>{{ event.title_label }}</strong>
           <span>{{ event.time_label }}</span>
         </div>

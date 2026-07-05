@@ -12,6 +12,16 @@ CALENDAR_DEFAULT_END_HOUR = 22
 CALENDAR_HOUR_HEIGHT_PX = 80
 
 
+def start_of_week_sunday(value: datetime) -> datetime:
+    days_since_sunday = (value.weekday() + 1) % 7
+    return (value - timedelta(days=days_since_sunday)).replace(
+        hour=0,
+        minute=0,
+        second=0,
+        microsecond=0,
+    )
+
+
 def source_label(source: str) -> str:
     labels = {
         "fake": "Fake mode",
@@ -318,20 +328,25 @@ def build_calendar_view(
     now: datetime | None = None,
     days: int = 4,
     timezone_name: str | None = None,
+    start_on_week: bool = False,
 ) -> dict[str, Any]:
     current_time = now or datetime.now(timezone.utc)
     local_tz = resolve_timezone(timezone_name)
     local_now = current_time.astimezone(local_tz)
     start_of_today = local_now.replace(hour=0, minute=0, second=0, microsecond=0)
-    visible_window_end = start_of_today + timedelta(days=days)
+    visible_window_start = (
+        start_of_week_sunday(local_now) if start_on_week else start_of_today
+    )
+    visible_window_end = visible_window_start + timedelta(days=days)
     visible_blocks = [
         block
         for block in _normalized_calendar_blocks(blocks)
         if (
-            appointment_end(block).astimezone(local_tz) > start_of_today
+            appointment_end(block).astimezone(local_tz) > visible_window_start
             and appointment_start(block).astimezone(local_tz) < visible_window_end
         )
     ]
+    now_hour = local_now.hour + (1 if local_now.minute or local_now.second else 0)
 
     earliest_hour = min(
         (
@@ -345,17 +360,18 @@ def build_calendar_view(
             appointment_end(block).astimezone(local_tz)
             for block in visible_blocks
         ),
-        default=start_of_today.replace(hour=CALENDAR_DEFAULT_END_HOUR),
+        default=visible_window_start.replace(hour=CALENDAR_DEFAULT_END_HOUR),
     )
     latest_hour = latest_end.hour + (1 if latest_end.minute or latest_end.second else 0)
-    visible_start_hour = min(CALENDAR_DEFAULT_START_HOUR, earliest_hour)
-    visible_end_hour = max(CALENDAR_DEFAULT_END_HOUR, latest_hour)
+    visible_start_hour = min(CALENDAR_DEFAULT_START_HOUR, earliest_hour, local_now.hour)
+    visible_end_hour = max(CALENDAR_DEFAULT_END_HOUR, latest_hour, now_hour)
     visible_end_hour = min(24, max(visible_start_hour + 8, visible_end_hour))
     grid_height = (visible_end_hour - visible_start_hour) * CALENDAR_HOUR_HEIGHT_PX
 
     day_cards: list[dict[str, Any]] = []
     for offset in range(days):
-        day_start = start_of_today + timedelta(days=offset)
+        day_start = visible_window_start + timedelta(days=offset)
+        day_end = day_start + timedelta(days=1)
         visible_day_start = day_start.replace(
             hour=visible_start_hour,
             minute=0,
@@ -388,6 +404,13 @@ def build_calendar_view(
                 - 2,
             )
             active = appointment_start(block) <= current_time <= appointment_end(block)
+            status = (
+                "current"
+                if active
+                else "past"
+                if appointment_end(block) <= current_time
+                else "future"
+            )
             raw_events.append(
                 {
                     "start_local": clip_start,
@@ -397,11 +420,29 @@ def build_calendar_view(
                     "title_label": appointment_label(block.source),
                     "time_label": appointment_time_range_label(start_local, end_local),
                     "active": active,
+                    "status": status,
                     "compact": height_px < 54,
                 }
             )
 
         day_events = _layout_day_events(raw_events)
+        past_height_px = 0
+        if day_end <= local_now:
+            past_height_px = grid_height
+        elif day_start <= local_now < day_end:
+            clamped_now = min(max(local_now, visible_day_start), visible_grid_end)
+            if clamped_now > visible_day_start:
+                past_height_px = int(
+                    ((clamped_now - visible_day_start).total_seconds() / 3600)
+                    * CALENDAR_HOUR_HEIGHT_PX
+                )
+        show_now_marker = day_start.date() == local_now.date() and (
+            visible_day_start <= local_now <= visible_grid_end
+        )
+        now_marker_top_px = int(
+            ((local_now - visible_day_start).total_seconds() / 3600)
+            * CALENDAR_HOUR_HEIGHT_PX
+        )
 
         day_cards.append(
             {
@@ -409,6 +450,10 @@ def build_calendar_view(
                 "day_number": day_start.day,
                 "date_label": format_date_label(day_start),
                 "is_today": day_start.date() == local_now.date(),
+                "is_past": day_end <= local_now,
+                "past_height_px": max(0, min(grid_height, past_height_px)),
+                "show_now_marker": show_now_marker,
+                "now_marker_top_px": max(0, min(grid_height, now_marker_top_px)),
                 "events": day_events,
             }
         )
@@ -416,7 +461,7 @@ def build_calendar_view(
     time_slots = [
         {
             "label": time_label(
-                start_of_today.replace(
+                visible_window_start.replace(
                     hour=slot_hour % 24,
                     minute=0,
                     second=0,
@@ -433,4 +478,6 @@ def build_calendar_view(
         "has_blocks": any(day["events"] for day in day_cards),
         "grid_height": grid_height,
         "timezone_label": timezone_label(local_now),
+        "week_start_label": format_date_label(visible_window_start),
+        "week_end_label": format_date_label(visible_window_end - timedelta(days=1)),
     }

@@ -198,3 +198,43 @@ def test_build_calendar_view_uses_configured_timezone_label():
     view = build_calendar_view([], now=now, days=1, timezone_name="America/Los_Angeles")
 
     assert view["timezone_label"] == "GMT-08"
+
+
+def test_build_calendar_view_can_start_on_current_week_sunday():
+    now = datetime(2026, 7, 1, 17, 0, tzinfo=timezone.utc)
+
+    view = build_calendar_view([], now=now, days=7, start_on_week=True)
+
+    assert len(view["days"]) == 7
+    assert view["days"][0]["day_label"] == "SUN"
+    assert view["days"][0]["date_label"] == "June 28, 2026"
+    assert view["week_start_label"] == "June 28, 2026"
+    assert view["week_end_label"] == "July 4, 2026"
+
+
+def test_build_calendar_view_marks_past_current_and_future_events():
+    now = datetime(2026, 7, 1, 17, 30, tzinfo=timezone.utc)
+    blocks = [
+        TriggerBlock(
+            start_time=now - timedelta(hours=2),
+            end_time=now - timedelta(hours=1),
+            source="ics_title_match",
+        ),
+        TriggerBlock(
+            start_time=now - timedelta(minutes=15),
+            end_time=now + timedelta(minutes=45),
+            source="ics_title_match",
+        ),
+        TriggerBlock(
+            start_time=now + timedelta(hours=2),
+            end_time=now + timedelta(hours=3),
+            source="ics_title_match",
+        ),
+    ]
+
+    view = build_calendar_view(blocks, now=now, days=1)
+    statuses = [event["status"] for event in view["days"][0]["events"]]
+
+    assert statuses == ["past", "current", "future"]
+    assert view["days"][0]["show_now_marker"] is True
+    assert view["days"][0]["past_height_px"] > 0

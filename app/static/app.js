@@ -273,6 +273,23 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   });
 
+  document.querySelectorAll("[data-clear-layer-selection]").forEach((button) => {
+    const form = document.querySelector("#sound-mix-form");
+    if (!(button instanceof HTMLButtonElement) || !(form instanceof HTMLFormElement)) {
+      return;
+    }
+
+    button.addEventListener("click", () => {
+      form.querySelectorAll("[data-layer-toggle]").forEach((toggle) => {
+        if (!(toggle instanceof HTMLInputElement) || !toggle.checked) {
+          return;
+        }
+        toggle.checked = false;
+        toggle.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+    });
+  });
+
   document.querySelectorAll("[data-log-viewer]").forEach((viewer) => {
     const endpoint = viewer.dataset.endpoint;
     const sourceSelect = viewer.querySelector("[data-log-source]");
