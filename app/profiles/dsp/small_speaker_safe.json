@@ -1,0 +1,16 @@
+{
+  "id": "small_speaker_safe",
+  "display_name": "Small Speaker Safe",
+  "description": "Keeps compact speakers cleaner by trimming risky low-end energy.",
+  "highpass_hz": 120,
+  "low_shelf": {
+    "freq_hz": 160,
+    "gain_db": 0.0
+  },
+  "high_shelf": {
+    "freq_hz": 7000,
+    "gain_db": -1.5
+  },
+  "eq": [],
+  "limiter_ceiling_db": -2.0
+}

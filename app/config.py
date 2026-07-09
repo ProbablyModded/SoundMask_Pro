@@ -76,3 +76,5 @@ def ensure_app_dirs(config: AppConfig) -> None:
     config.paths.sounds.mkdir(parents=True, exist_ok=True)
     config.paths.tokens.mkdir(parents=True, exist_ok=True)
     config.paths.logs.mkdir(parents=True, exist_ok=True)
+    (config.paths.root / "profiles" / "dsp").mkdir(parents=True, exist_ok=True)
+    (config.paths.root / "profiles" / "speakers").mkdir(parents=True, exist_ok=True)

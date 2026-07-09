@@ -2,10 +2,18 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import shutil
 import subprocess
 from pathlib import Path
+from typing import Any, Mapping
 
+from app.audio_profiles import (
+    DEFAULT_SOUND_PROFILE_ID,
+    DEFAULT_SPEAKER_PROFILE_ID,
+    AudioProfileStore,
+    EffectiveAudioProfile,
+)
 from app.models import ResolvedSoundMixLayer
 
 MIX_RENDER_SECONDS = 600
@@ -14,9 +22,14 @@ NORMALIZED_TARGET_LUFS = -18.0
 
 
 class SoundMixManager:
-    def __init__(self, mix_dir: Path):
+    def __init__(
+        self,
+        mix_dir: Path,
+        audio_profile_store: AudioProfileStore | None = None,
+    ):
         self.mix_dir = mix_dir
         self.mix_dir.mkdir(parents=True, exist_ok=True)
+        self.audio_profile_store = audio_profile_store or AudioProfileStore()
 
     def diagnostics(self) -> dict[str, object]:
         ffmpeg_path = shutil.which("ffmpeg")
@@ -39,42 +52,62 @@ class SoundMixManager:
             return f"{names[0]} + {names[1]}"
         return f"{names[0]} + {len(names) - 1} more"
 
-    def playback_source(self, layers: list[ResolvedSoundMixLayer]) -> Path | None:
+    def playback_source(
+        self,
+        layers: list[ResolvedSoundMixLayer],
+        settings: Mapping[str, Any] | None = None,
+    ) -> Path | None:
         if not layers:
             return None
 
+        effective_profile = self.audio_profile_store.resolve(settings or {})
         ffmpeg_path = shutil.which("ffmpeg")
         if not ffmpeg_path:
             first_layer = layers[0]
-            if len(layers) == 1 and first_layer.volume_percent == 100:
+            if (
+                len(layers) == 1
+                and first_layer.volume_percent == 100
+                and not self._requires_render_without_ffmpeg(layers, effective_profile)
+            ):
                 return first_layer.sound.path
             raise RuntimeError(
-                "Install ffmpeg to use layered mixes, loudness normalization, or per-layer sound levels."
+                "Install ffmpeg to use layered mixes, sound profiles, loudness normalization, or per-layer sound levels."
             )
         return self._render_mix(
             Path(ffmpeg_path),
             layers,
+            effective_profile=effective_profile,
             purpose="playback",
             output_suffix=".flac",
             duration_seconds=MIX_RENDER_SECONDS,
             codec="flac",
         )
 
-    def preview_source(self, layers: list[ResolvedSoundMixLayer]) -> Path | None:
+    def preview_source(
+        self,
+        layers: list[ResolvedSoundMixLayer],
+        settings: Mapping[str, Any] | None = None,
+    ) -> Path | None:
         if not layers:
             return None
 
+        effective_profile = self.audio_profile_store.resolve(settings or {})
         ffmpeg_path = shutil.which("ffmpeg")
         if not ffmpeg_path:
             first_layer = layers[0]
-            if len(layers) == 1 and first_layer.volume_percent == 100:
+            if (
+                len(layers) == 1
+                and first_layer.volume_percent == 100
+                and not self._requires_render_without_ffmpeg(layers, effective_profile)
+            ):
                 return first_layer.sound.path
             raise RuntimeError(
-                "Install ffmpeg to preview layered mixes in the browser."
+                "Install ffmpeg to preview layered mixes or sound profiles in the browser."
             )
         return self._render_mix(
             Path(ffmpeg_path),
             layers,
+            effective_profile=effective_profile,
             purpose="preview",
             output_suffix=".wav",
             duration_seconds=PREVIEW_RENDER_SECONDS,
@@ -86,13 +119,14 @@ class SoundMixManager:
         ffmpeg_path: Path,
         layers: list[ResolvedSoundMixLayer],
         *,
+        effective_profile: EffectiveAudioProfile,
         purpose: str,
         output_suffix: str,
         duration_seconds: int,
         codec: str,
     ) -> Path:
         output_path = self.mix_dir / (
-            f"{self._mix_fingerprint(layers, purpose=purpose, duration_seconds=duration_seconds)}"
+            f"{self._mix_fingerprint(layers, effective_profile, purpose=purpose, duration_seconds=duration_seconds)}"
             f"{output_suffix}"
         )
         if output_path.exists():
@@ -117,11 +151,11 @@ class SoundMixManager:
             for index, layer in enumerate(layers)
         ]
         mixed_inputs = "".join(f"[a{index}]" for index in range(len(layers)))
+        post_mix_filters = self._post_mix_filters(layers, effective_profile)
         filter_parts.append(
             (
                 f"{mixed_inputs}amix=inputs={len(layers)}:"
-                "normalize=0:duration=longest,"
-                "alimiter=limit=0.92[out]"
+                f"normalize=0:duration=longest,{','.join(post_mix_filters)}[out]"
             )
         )
         command.extend(
@@ -151,6 +185,7 @@ class SoundMixManager:
     def _mix_fingerprint(
         self,
         layers: list[ResolvedSoundMixLayer],
+        effective_profile: EffectiveAudioProfile,
         *,
         purpose: str,
         duration_seconds: int,
@@ -174,8 +209,68 @@ class SoundMixManager:
                 "purpose": purpose,
                 "duration_seconds": duration_seconds,
                 "layers": payload,
+                "effective_audio_profile": effective_profile.to_payload(),
                 "normalization_target_lufs": NORMALIZED_TARGET_LUFS,
             },
             sort_keys=True,
         ).encode("utf-8")
         return f"mix-{hashlib.sha256(encoded).hexdigest()[:16]}"
+
+    def _post_mix_filters(
+        self,
+        layers: list[ResolvedSoundMixLayer],
+        effective_profile: EffectiveAudioProfile,
+    ) -> list[str]:
+        filters: list[str] = []
+
+        # Keep a little headroom before DSP when multiple layers are active so the
+        # final limiter is cleaning up peaks instead of constantly flattening the mix.
+        if len(layers) > 1:
+            filters.append(f"volume={1 / math.sqrt(len(layers)):.4f}")
+
+        filters.append(f"highpass=f={effective_profile.highpass_hz}")
+        if effective_profile.low_shelf is not None:
+            filters.append(
+                "bass="
+                f"g={effective_profile.low_shelf.gain_db:.3f}:"
+                f"f={effective_profile.low_shelf.freq_hz}:"
+                "w=0.707"
+            )
+        if effective_profile.high_shelf is not None:
+            filters.append(
+                "treble="
+                f"g={effective_profile.high_shelf.gain_db:.3f}:"
+                f"f={effective_profile.high_shelf.freq_hz}:"
+                "w=0.707"
+            )
+        for band in effective_profile.eq_bands:
+            filters.append(
+                "equalizer="
+                f"f={band.freq_hz}:"
+                "t=q:"
+                f"w={band.q:.3f}:"
+                f"g={band.gain_db:.3f}"
+            )
+        filters.append(
+            f"alimiter=limit={self._db_to_linear(effective_profile.limiter_ceiling_db):.4f}"
+        )
+        return filters
+
+    def _requires_render_without_ffmpeg(
+        self,
+        layers: list[ResolvedSoundMixLayer],
+        effective_profile: EffectiveAudioProfile,
+    ) -> bool:
+        if len(layers) != 1:
+            return True
+        if layers[0].volume_percent != 100:
+            return True
+        if effective_profile.advanced_enabled:
+            return True
+        return (
+            effective_profile.sound_profile_id != DEFAULT_SOUND_PROFILE_ID
+            or effective_profile.speaker_profile_id != DEFAULT_SPEAKER_PROFILE_ID
+        )
+
+    def _db_to_linear(self, db_value: float) -> float:
+        return max(0.1, min(1.0, 10 ** (db_value / 20)))

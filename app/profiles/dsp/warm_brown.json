@@ -1,0 +1,16 @@
+{
+  "id": "warm_brown",
+  "display_name": "Warm Brown",
+  "description": "Adds warmth while reducing harshness on small speakers.",
+  "highpass_hz": 75,
+  "low_shelf": {
+    "freq_hz": 150,
+    "gain_db": 3.0
+  },
+  "high_shelf": {
+    "freq_hz": 6000,
+    "gain_db": -2.0
+  },
+  "eq": [],
+  "limiter_ceiling_db": -1.0
+}

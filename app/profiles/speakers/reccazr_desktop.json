@@ -1,0 +1,16 @@
+{
+  "id": "reccazr_desktop",
+  "display_name": "RECCAZR Desktop Speakers",
+  "description": "Tuned for the disassembled RECCAZR USB desktop speaker set.",
+  "default_profile": "warm_brown",
+  "min_highpass_hz": 80,
+  "limiter_ceiling_db": -1.5,
+  "eq_correction": [
+    {
+      "type": "peak",
+      "freq_hz": 3000,
+      "gain_db": -2.0,
+      "q": 1.1
+    }
+  ]
+}

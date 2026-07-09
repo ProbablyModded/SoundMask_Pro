@@ -137,9 +137,66 @@
   <div class="section-heading">
     <div>
       <p class="eyebrow">Firmware</p>
-      <h2>ESP32-C3 companion sketch</h2>
+      <h2>ESP32-C3 firmware</h2>
     </div>
   </div>
-  <p class="muted">SoundMask now includes an ESP32 light-controller sketch at <code>firmware/esp32_c3_light_controller/esp32_c3_light_controller.ino</code>. Flash that sketch to the board, connect your addressable LED strip, then return here to choose the session colors.</p>
+  <p class="muted">SoundMask can flash the ESP32-C3 now or later, which is useful if the light controller gets added after installation or replaced in the future.</p>
+  <div class="status-stack">
+    <div class="status-row">
+      <span>Flashing tool</span>
+      <strong>{% if firmware_status.cli_available %}{{ firmware_status.cli_path }}{% else %}arduino-cli not installed{% endif %}</strong>
+    </div>
+    <div class="status-row">
+      <span>Board target</span>
+      <strong>{{ firmware_status.fqbn }}</strong>
+    </div>
+    <div class="status-row">
+      <span>Sketch folder</span>
+      <strong>{{ firmware_status.sketch_dir }}</strong>
+    </div>
+    <div class="status-row">
+      <span>Upload port</span>
+      <strong>{{ firmware_status.resolved_port or 'Not detected yet' }}</strong>
+    </div>
+    <div class="status-row">
+      <span>Last flash</span>
+      <strong>{{ firmware_status.last_action_at|datetime_label if firmware_status.last_action_at else 'Not run yet' }}</strong>
+    </div>
+    <div class="status-row">
+      <span>Status</span>
+      <strong>{{ firmware_status.last_message }}</strong>
+    </div>
+  </div>
+  {% if firmware_status.last_error %}
+  <section class="banner warning-banner">
+    <strong>Firmware issue</strong>
+    <p class="muted">{{ firmware_status.last_error }}</p>
+  </section>
+  {% endif %}
+  <form action="/lights/flash" method="post" class="stack">
+    <input type="hidden" name="lights_enabled" value="{% if settings.lights_enabled %}on{% endif %}" />
+    <input type="hidden" name="lights_serial_port" value="{{ settings.lights_serial_port }}" />
+    <input type="hidden" name="lights_baud_rate" value="{{ settings.lights_baud_rate }}" />
+    <input type="hidden" name="lights_led_count" value="{{ settings.lights_led_count }}" />
+    <input type="hidden" name="lights_brightness_percent" value="{{ settings.lights_brightness_percent }}" />
+    <input type="hidden" name="lights_transition_ms" value="{{ settings.lights_transition_ms }}" />
+    {% for scene_key, scene_label in light_scenes %}
+    <input type="hidden" name="lights_{{ scene_key }}_color" value="{{ settings['lights_' ~ scene_key ~ '_color'] }}" />
+    <input type="hidden" name="lights_{{ scene_key }}_effect" value="{{ settings['lights_' ~ scene_key ~ '_effect'] }}" />
+    {% endfor %}
+    <div class="button-row">
+      <button type="submit">Flash ESP32-C3</button>
+    </div>
+  </form>
+  <div class="note-card">
+    <strong>Requirements</strong>
+    <p class="muted">This button uses <code>arduino-cli</code> to compile and upload <code>firmware/esp32_c3_light_controller/esp32_c3_light_controller.ino</code>. The ESP32 board package and sketch libraries still need to be installed on the appliance.</p>
+  </div>
+  {% if firmware_status.last_log %}
+  <div class="note-card firmware-log-card">
+    <strong>Last flash log</strong>
+    <pre class="firmware-log-output">{{ firmware_status.last_log }}</pre>
+  </div>
+  {% endif %}
 </section>
 {% endblock %}

@@ -1,0 +1,16 @@
+{
+  "id": "natural",
+  "display_name": "Natural",
+  "description": "Balanced, soft, general-purpose sound.",
+  "highpass_hz": 80,
+  "low_shelf": {
+    "freq_hz": 140,
+    "gain_db": 1.5
+  },
+  "high_shelf": {
+    "freq_hz": 7000,
+    "gain_db": -1.0
+  },
+  "eq": [],
+  "limiter_ceiling_db": -1.0
+}

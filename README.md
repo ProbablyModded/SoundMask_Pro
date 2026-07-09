@@ -132,11 +132,19 @@ Upload loops from the Sounds page, then mark one as active.
 
 SoundMask can also drive a USB-connected ESP32-C3 light controller for addressable LEDs during sessions.
 
-1. Flash the sketch at `firmware/esp32_c3_light_controller/esp32_c3_light_controller.ino` onto the ESP32-C3.
-2. Connect the board to the SoundMask appliance by USB.
-3. Open the `Lights` page in SoundMask.
-4. Enable lights, choose the serial port or leave it on auto-detect, and set your session / muted / idle / error colors.
-5. Use the `Preview` buttons to test each scene before a live appointment.
+1. Install `arduino-cli`, the ESP32 board package, and the sketch libraries if you want SoundMask to flash the controller for you later:
+
+```bash
+arduino-cli core update-index
+arduino-cli core install esp32:esp32
+arduino-cli lib install Adafruit\ NeoPixel ArduinoJson
+```
+
+2. Either flash the sketch manually at `firmware/esp32_c3_light_controller/esp32_c3_light_controller.ino`, or connect the board and use the `Flash ESP32-C3` button on the `Lights` page.
+3. Connect the board to the SoundMask appliance by USB.
+4. Open the `Lights` page in SoundMask.
+5. Enable lights, choose the serial port or leave it on auto-detect, and set your session / muted / idle / error colors.
+6. Use the `Preview` buttons to test each scene before a live appointment.
 
 Linux installs now add the `soundmask` service user to the `dialout` group so it can open common USB serial devices such as `/dev/ttyUSB0` and `/dev/ttyACM0`.
 

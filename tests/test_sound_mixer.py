@@ -96,6 +96,10 @@ def test_playback_source_renders_normalized_file_when_ffmpeg_is_available(
         assert output_path.suffix == ".flac"
         assert output_path != sound_path
         assert "loudnorm=I=-18.0" in str(captured["command"])
+        assert "highpass=f=100" in str(captured["command"])
+        assert "bass=g=1.500:f=140:w=0.707" in str(captured["command"])
+        assert "treble=g=-1.000:f=7000:w=0.707" in str(captured["command"])
+        assert "alimiter=limit=0.7943" in str(captured["command"])
 
 
 def test_preview_source_renders_short_browser_mix(
@@ -133,3 +137,45 @@ def test_preview_source_renders_short_browser_mix(
         assert output_path.suffix == ".wav"
         assert "-t" in captured["command"]
         assert "45" in captured["command"]
+
+
+def test_playback_source_applies_selected_speech_privacy_profile(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    with TemporaryDirectory() as temp_dir:
+        sound_path = Path(temp_dir) / "Brown Noise.mp3"
+        sound_path.write_bytes(b"demo")
+        manager = SoundMixManager(Path(temp_dir) / "mixes")
+        layers = [
+            ResolvedSoundMixLayer(
+                sound=_sound_record(1, sound_path, "Brown Noise"),
+                volume_percent=100,
+            )
+        ]
+        captured: dict[str, object] = {}
+
+        monkeypatch.setattr("app.sound_mixer.shutil.which", lambda name: "/usr/bin/ffmpeg")
+
+        def fake_run(command, check):
+            captured["command"] = command
+            Path(command[-1]).write_bytes(b"rendered")
+
+        monkeypatch.setattr("app.sound_mixer.subprocess.run", fake_run)
+
+        output_path = manager.playback_source(
+            layers,
+            settings={
+                "sound_profile_id": "speech_privacy",
+                "speaker_profile_id": "reccazr_desktop",
+            },
+        )
+
+        assert output_path is not None
+        command = str(captured["command"])
+        assert "highpass=f=100" in command
+        assert "equalizer=f=500:t=q:w=1.000:g=2.000" in command
+        assert "equalizer=f=1000:t=q:w=1.000:g=2.000" in command
+        assert "equalizer=f=2500:t=q:w=1.000:g=1.000" in command
+        assert "equalizer=f=3000:t=q:w=1.100:g=-2.000" in command
+        assert "treble=g=-2.000:f=8000:w=0.707" in command
+        assert "alimiter=limit=0.8414" in command

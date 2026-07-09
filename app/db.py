@@ -20,6 +20,10 @@ from app.models import (
     TriggerBlock,
 )
 from app.audio import DEFAULT_VOLUME_PERCENT
+from app.audio_profiles import (
+    DEFAULT_SOUND_PROFILE_ID,
+    DEFAULT_SPEAKER_PROFILE_ID,
+)
 from app.timezones import SYSTEM_TIMEZONE
 
 
@@ -39,6 +43,17 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "timezone_name": SYSTEM_TIMEZONE,
     "volume_percent": DEFAULT_VOLUME_PERCENT,
     "audio_output_device": "auto",
+    "sound_profile_id": DEFAULT_SOUND_PROFILE_ID,
+    "speaker_profile_id": DEFAULT_SPEAKER_PROFILE_ID,
+    "advanced_audio_settings_enabled": False,
+    "advanced_audio_allow_unsafe_highpass": False,
+    "advanced_audio_highpass_hz": "",
+    "advanced_audio_low_shelf_freq_hz": "",
+    "advanced_audio_low_shelf_gain_db": "",
+    "advanced_audio_high_shelf_freq_hz": "",
+    "advanced_audio_high_shelf_gain_db": "",
+    "advanced_audio_eq_bands_json": "",
+    "advanced_audio_limiter_ceiling_db": "",
     "fade_in_seconds": 2,
     "fade_out_seconds": 3,
     "manual_play_duration_minutes": 60,

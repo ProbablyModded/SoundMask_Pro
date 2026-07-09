@@ -1,0 +1,9 @@
+{
+  "id": "generic_small_speakers",
+  "display_name": "Generic Small Speakers",
+  "description": "Safe starting point for compact desktop or Raspberry Pi speaker setups.",
+  "default_profile": "small_speaker_safe",
+  "min_highpass_hz": 100,
+  "limiter_ceiling_db": -2.0,
+  "eq_correction": []
+}

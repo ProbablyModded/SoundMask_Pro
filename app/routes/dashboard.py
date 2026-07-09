@@ -112,10 +112,14 @@ async def unmute(request: Request) -> RedirectResponse:
 async def test_sound(request: Request) -> RedirectResponse:
     db = request.app.state.db
     mix_layers = db.resolve_sound_mix_layers()
+    settings = db.get_settings()
     sound_source = None
     if mix_layers:
         try:
-            sound_source = request.app.state.sound_mixer.playback_source(mix_layers)
+            sound_source = request.app.state.sound_mixer.playback_source(
+                mix_layers,
+                settings=settings,
+            )
             request.app.state.audio.clear_error()
         except RuntimeError as exc:
             request.app.state.audio.report_error(str(exc))

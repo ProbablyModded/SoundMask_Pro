@@ -74,6 +74,33 @@
 
       <section class="subpanel stack">
         <h2>Audio</h2>
+        <label>
+          Sound Profile
+          <select
+            name="sound_profile_id"
+            data-audio-profile-select
+            data-audio-profile-map='{{ sound_profile_descriptions|tojson }}'
+          >
+            {% for profile in sound_profiles %}
+            <option value="{{ profile.id }}" {% if settings.sound_profile_id == profile.id %}selected{% endif %}>{{ profile.display_name }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <p class="muted">Sound profiles shape the final output for comfort, speaker protection, and speech privacy.</p>
+        <div class="note-card audio-profile-note">
+          <strong data-audio-profile-name>{{ effective_audio_profile.sound_profile_name }}</strong>
+          <p class="muted" data-audio-profile-description>{{ effective_audio_profile.sound_profile_description }}</p>
+        </div>
+        {% if effective_audio_profile.warnings %}
+        <section class="banner info-banner">
+          <div>
+            <strong>Audio profile safety</strong>
+            {% for warning in effective_audio_profile.warnings %}
+            <p class="muted">{{ warning }}</p>
+            {% endfor %}
+          </div>
+        </section>
+        {% endif %}
         <div class="form-grid">
           <label>
             Volume and boost
@@ -96,6 +123,57 @@
             <input type="number" min="0" name="fade_out_seconds" value="{{ settings.fade_out_seconds }}" />
           </label>
         </div>
+        <details class="note-card advanced-audio-card" {% if settings.advanced_audio_settings_enabled %}open{% endif %}>
+          <summary class="advanced-audio-summary">Advanced Audio Settings</summary>
+          <div class="stack advanced-audio-body">
+            <p class="muted">Leave this off unless you are tuning a specific speaker system. These controls apply after the sound layers are mixed together.</p>
+            <label class="checkbox"><input type="checkbox" name="advanced_audio_settings_enabled" {% if settings.advanced_audio_settings_enabled %}checked{% endif %} /> Enable advanced audio overrides</label>
+            <label class="checkbox"><input type="checkbox" name="advanced_audio_allow_unsafe_highpass" {% if settings.advanced_audio_allow_unsafe_highpass %}checked{% endif %} /> Allow a lower high-pass than the selected speaker profile recommends</label>
+            <div class="form-grid">
+              <label>
+                Speaker profile
+                <select name="speaker_profile_id">
+                  {% for profile in speaker_profiles %}
+                  <option value="{{ profile.id }}" {% if settings.speaker_profile_id == profile.id %}selected{% endif %}>{{ profile.display_name }}</option>
+                  {% endfor %}
+                </select>
+              </label>
+              <label>
+                High-pass filter Hz
+                <input type="number" min="20" max="20000" name="advanced_audio_highpass_hz" value="{{ settings.advanced_audio_highpass_hz }}" placeholder="{{ effective_audio_profile.highpass_hz }}" />
+              </label>
+              <label>
+                Low shelf frequency Hz
+                <input type="number" min="20" max="20000" name="advanced_audio_low_shelf_freq_hz" value="{{ settings.advanced_audio_low_shelf_freq_hz }}" placeholder="{% if effective_audio_profile.low_shelf %}{{ effective_audio_profile.low_shelf.freq_hz }}{% endif %}" />
+              </label>
+              <label>
+                Low shelf gain dB
+                <input type="number" step="0.1" min="-18" max="18" name="advanced_audio_low_shelf_gain_db" value="{{ settings.advanced_audio_low_shelf_gain_db }}" placeholder="{% if effective_audio_profile.low_shelf %}{{ effective_audio_profile.low_shelf.gain_db }}{% endif %}" />
+              </label>
+              <label>
+                High shelf frequency Hz
+                <input type="number" min="20" max="20000" name="advanced_audio_high_shelf_freq_hz" value="{{ settings.advanced_audio_high_shelf_freq_hz }}" placeholder="{% if effective_audio_profile.high_shelf %}{{ effective_audio_profile.high_shelf.freq_hz }}{% endif %}" />
+              </label>
+              <label>
+                High shelf gain dB
+                <input type="number" step="0.1" min="-18" max="18" name="advanced_audio_high_shelf_gain_db" value="{{ settings.advanced_audio_high_shelf_gain_db }}" placeholder="{% if effective_audio_profile.high_shelf %}{{ effective_audio_profile.high_shelf.gain_db }}{% endif %}" />
+              </label>
+              <label>
+                Limiter ceiling dB
+                <input type="number" step="0.1" min="-12" max="-0.1" name="advanced_audio_limiter_ceiling_db" value="{{ settings.advanced_audio_limiter_ceiling_db }}" placeholder="{{ effective_audio_profile.limiter_ceiling_db }}" />
+              </label>
+            </div>
+            <label>
+              Parametric EQ bands JSON
+              <textarea
+                name="advanced_audio_eq_bands_json"
+                rows="7"
+                spellcheck="false"
+                placeholder="{{ advanced_eq_placeholder }}"
+              >{{ settings.advanced_audio_eq_bands_json }}</textarea>
+            </label>
+          </div>
+        </details>
         <label class="checkbox"><input type="checkbox" name="debug_store_event_summaries" {% if settings.debug_store_event_summaries %}checked{% endif %} /> Debug store event summaries</label>
       </section>
     </div>

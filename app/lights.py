@@ -2,7 +2,10 @@ from __future__ import annotations
 
 import json
 import logging
+import shutil
+import subprocess
 from datetime import datetime, timezone
+from pathlib import Path
 from threading import RLock
 from typing import Any
 
@@ -354,3 +357,148 @@ class LightController:
 
         preferred = sorted(ports, key=score_port, reverse=True)
         return str(preferred[0]["device"])
+
+
+class LightFirmwareManager:
+    def __init__(
+        self,
+        *,
+        sketch_dir: Path | None = None,
+        fqbn: str = "esp32:esp32:esp32c3",
+    ) -> None:
+        self.sketch_dir = sketch_dir or (
+            Path(__file__).resolve().parents[1]
+            / "firmware"
+            / "esp32_c3_light_controller"
+        )
+        self.fqbn = fqbn
+        self._lock = RLock()
+        self._last_message = "Firmware has not been flashed from SoundMask yet."
+        self._last_error: str | None = None
+        self._last_action_at: str | None = None
+        self._last_port: str | None = None
+        self._last_log: str = ""
+
+    def status(
+        self,
+        settings: dict[str, Any],
+        controller: LightController,
+    ) -> dict[str, Any]:
+        ports = controller.available_ports()
+        resolved_port = controller._resolve_port(settings, ports)
+        cli_path = shutil.which("arduino-cli")
+        return {
+            "cli_available": bool(cli_path),
+            "cli_path": cli_path,
+            "fqbn": self.fqbn,
+            "sketch_dir": str(self.sketch_dir),
+            "resolved_port": resolved_port,
+            "last_message": self._last_message,
+            "last_error": self._last_error,
+            "last_action_at": self._last_action_at,
+            "last_port": self._last_port,
+            "last_log": self._last_log,
+        }
+
+    def flash(
+        self,
+        settings: dict[str, Any],
+        controller: LightController,
+    ) -> dict[str, Any]:
+        with self._lock:
+            cli_path = shutil.which("arduino-cli")
+            if not cli_path:
+                self._remember_failure(
+                    "Install arduino-cli on the appliance to flash the ESP32-C3 from SoundMask."
+                )
+                return {"ok": False, "message": self._last_message}
+
+            if not self.sketch_dir.exists():
+                self._remember_failure(
+                    f"Firmware sketch folder was not found at {self.sketch_dir}."
+                )
+                return {"ok": False, "message": self._last_message}
+
+            ports = controller.available_ports()
+            resolved_port = controller._resolve_port(settings, ports)
+            if not resolved_port:
+                self._remember_failure(
+                    "No ESP32-C3 serial port was detected. Connect the controller or choose a port manually first."
+                )
+                return {"ok": False, "message": self._last_message}
+
+            compile_command = [
+                cli_path,
+                "compile",
+                "--fqbn",
+                self.fqbn,
+                str(self.sketch_dir),
+            ]
+            upload_command = [
+                cli_path,
+                "upload",
+                "-p",
+                resolved_port,
+                "--fqbn",
+                self.fqbn,
+                str(self.sketch_dir),
+            ]
+
+            compile_result = self._run(compile_command)
+            if compile_result.returncode != 0:
+                self._remember_failure(
+                    "ESP32-C3 compile failed. Check that arduino-cli, the ESP32 board package, and required libraries are installed.",
+                    log_output=compile_result.output,
+                )
+                return {"ok": False, "message": self._last_message}
+
+            upload_result = self._run(upload_command)
+            if upload_result.returncode != 0:
+                self._remember_failure(
+                    f"ESP32-C3 upload failed on {resolved_port}. Hold BOOT if needed and try again.",
+                    log_output="\n\n".join(
+                        part
+                        for part in [compile_result.output, upload_result.output]
+                        if part
+                    ),
+                )
+                return {"ok": False, "message": self._last_message}
+
+            self._last_port = resolved_port
+            self._last_error = None
+            self._last_action_at = utcnow_iso()
+            self._last_log = "\n\n".join(
+                part
+                for part in [compile_result.output, upload_result.output]
+                if part
+            )
+            self._last_message = (
+                f"ESP32-C3 firmware was compiled and flashed successfully on {resolved_port}."
+            )
+            return {"ok": True, "message": self._last_message}
+
+    def _run(self, command: list[str]) -> "_CommandResult":
+        completed = subprocess.run(
+            command,
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+        output = "\n".join(
+            part.strip()
+            for part in [completed.stdout, completed.stderr]
+            if part and part.strip()
+        ).strip()
+        return _CommandResult(returncode=completed.returncode, output=output)
+
+    def _remember_failure(self, message: str, log_output: str = "") -> None:
+        self._last_error = message
+        self._last_message = message
+        self._last_action_at = utcnow_iso()
+        self._last_log = log_output
+
+
+class _CommandResult:
+    def __init__(self, *, returncode: int, output: str) -> None:
+        self.returncode = returncode
+        self.output = output

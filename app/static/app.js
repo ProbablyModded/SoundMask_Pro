@@ -33,6 +33,37 @@ document.addEventListener("DOMContentLoaded", () => {
     element.focus();
   });
 
+  document.querySelectorAll("[data-audio-profile-select]").forEach((select) => {
+    const descriptionTarget = document.querySelector("[data-audio-profile-description]");
+    const nameTarget = document.querySelector("[data-audio-profile-name]");
+    if (
+      !(select instanceof HTMLSelectElement)
+      || !(descriptionTarget instanceof HTMLElement)
+      || !(nameTarget instanceof HTMLElement)
+    ) {
+      return;
+    }
+
+    let profileMap = {};
+    try {
+      profileMap = JSON.parse(select.dataset.audioProfileMap || "{}");
+    } catch (_error) {
+      profileMap = {};
+    }
+
+    const syncSelectedProfile = () => {
+      const profile = profileMap[select.value];
+      if (!profile) {
+        return;
+      }
+      nameTarget.textContent = profile.name;
+      descriptionTarget.textContent = profile.description;
+    };
+
+    select.addEventListener("change", syncSelectedProfile);
+    syncSelectedProfile();
+  });
+
   document.querySelectorAll("[data-volume-form]").forEach((form) => {
     const slider = form.querySelector("[data-volume-slider]");
     const output = form.querySelector("[data-volume-output]");

@@ -1,0 +1,16 @@
+{
+  "id": "night_gentle",
+  "display_name": "Night / Gentle",
+  "description": "Softens the top end for longer listening with less fatigue.",
+  "highpass_hz": 100,
+  "low_shelf": {
+    "freq_hz": 140,
+    "gain_db": 1.0
+  },
+  "high_shelf": {
+    "freq_hz": 5000,
+    "gain_db": -3.0
+  },
+  "eq": [],
+  "limiter_ceiling_db": -4.0
+}

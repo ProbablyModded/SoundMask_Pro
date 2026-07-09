@@ -50,4 +50,10 @@ version = { attr = "app.__version__" }
 include = ["app", "app.*"]
 
 [tool.setuptools.package-data]
-app = ["static/*", "templates/*.html", "bundled_sounds/*"]
+app = [
+  "static/*",
+  "templates/*.html",
+  "bundled_sounds/*",
+  "profiles/dsp/*.json",
+  "profiles/speakers/*.json"
+]

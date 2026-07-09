@@ -1,0 +1,16 @@
+{
+  "id": "dayton_3inch",
+  "display_name": "Dayton 3-Inch",
+  "description": "A slightly fuller tuning for larger compact 3-inch desktop drivers.",
+  "default_profile": "natural",
+  "min_highpass_hz": 70,
+  "limiter_ceiling_db": -1.0,
+  "eq_correction": [
+    {
+      "type": "peak",
+      "freq_hz": 2200,
+      "gain_db": -1.0,
+      "q": 1.0
+    }
+  ]
+}

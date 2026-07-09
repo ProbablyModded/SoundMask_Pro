@@ -20,10 +20,16 @@ router = APIRouter(prefix="/lights")
 
 def _lights_context(request: Request) -> dict[str, object]:
     settings = normalize_light_settings(request.app.state.db.get_settings())
-    controller_status = request.app.state.light_controller.status(settings)
+    light_controller = request.app.state.light_controller
+    controller_status = light_controller.status(settings)
+    firmware_status = request.app.state.light_firmware.status(
+        settings,
+        light_controller,
+    )
     return {
         "settings": settings,
         "light_status": controller_status,
+        "firmware_status": firmware_status,
         "light_effect_choices": LIGHT_EFFECT_CHOICES,
         "light_scenes": LIGHT_SCENES,
         "lights_message": request.session.pop("lights_message", None),
@@ -112,5 +118,18 @@ async def preview_lights(
     form = await request.form()
     settings = _lights_settings_from_form(request, form)
     result = request.app.state.light_controller.preview_scene(settings, scene)
+    request.session["lights_message"] = str(result["message"])
+    return RedirectResponse(url="/lights", status_code=303)
+
+
+@router.post("/flash")
+@login_required
+async def flash_lights_controller(request: Request) -> RedirectResponse:
+    form = await request.form()
+    settings = _lights_settings_from_form(request, form)
+    result = request.app.state.light_firmware.flash(
+        settings,
+        request.app.state.light_controller,
+    )
     request.session["lights_message"] = str(result["message"])
     return RedirectResponse(url="/lights", status_code=303)

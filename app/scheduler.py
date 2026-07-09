@@ -181,7 +181,10 @@ class SoundMaskScheduler:
         playback_source = None
         if mix_layers:
             try:
-                playback_source = self.sound_mixer.playback_source(mix_layers)
+                playback_source = self.sound_mixer.playback_source(
+                    mix_layers,
+                    settings=settings,
+                )
                 self.audio.clear_error()
             except RuntimeError as exc:
                 self.audio.report_error(str(exc))

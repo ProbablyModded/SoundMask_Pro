@@ -11,6 +11,7 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from app import __version__
 from app.audio import AudioManager
+from app.audio_profiles import AudioProfileStore
 from app.auth import has_admin_password, hash_password, verify_password
 from app.bundled_sounds import sync_bundled_sounds
 from app.calendar_client import GoogleCalendarClient, IcsCalendarClient
@@ -22,7 +23,7 @@ from app.display import (
     format_time_label,
 )
 from app.logging_setup import configure_logging
-from app.lights import LightController
+from app.lights import LightController, LightFirmwareManager
 from app.routes import (
     calendar_router,
     calendar_view_router,
@@ -51,8 +52,13 @@ audio = AudioManager(config.paths.logs / "mpv.sock")
 audio.set_output_device(database.get_setting("audio_output_device", "auto"))
 calendar_client = GoogleCalendarClient(config)
 ics_calendar_client = IcsCalendarClient(config)
-sound_mixer = SoundMixManager(config.paths.root / "mixes")
+audio_profiles = AudioProfileStore(custom_root=config.paths.root / "profiles")
+sound_mixer = SoundMixManager(
+    config.paths.root / "mixes",
+    audio_profile_store=audio_profiles,
+)
 light_controller = LightController()
+light_firmware = LightFirmwareManager()
 scheduler = SoundMaskScheduler(
     database,
     audio,
@@ -90,8 +96,10 @@ app.state.config = config
 app.state.audio = audio
 app.state.calendar_client = calendar_client
 app.state.ics_calendar_client = ics_calendar_client
+app.state.audio_profiles = audio_profiles
 app.state.sound_mixer = sound_mixer
 app.state.light_controller = light_controller
+app.state.light_firmware = light_firmware
 
 app.include_router(dashboard_router)
 app.include_router(calendar_view_router)

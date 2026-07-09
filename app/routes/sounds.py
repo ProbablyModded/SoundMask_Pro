@@ -222,6 +222,7 @@ async def update_mix(
     request: Request,
 ) -> RedirectResponse:
     db = request.app.state.db
+    settings = db.get_settings()
     form = await request.form()
     available_sound_ids = {sound.id for sound in db.list_sounds()}
     layers = _layers_from_form(form, available_sound_ids)
@@ -234,7 +235,10 @@ async def update_mix(
     message = "Cleared the current mix."
     if layers:
         try:
-            request.app.state.sound_mixer.playback_source(db.resolve_sound_mix_layers())
+            request.app.state.sound_mixer.playback_source(
+                db.resolve_sound_mix_layers(),
+                settings=settings,
+            )
             message = f"Saved a mix with {len(layers)} layer(s)."
         except RuntimeError as exc:
             audio.report_error(str(exc))
@@ -334,7 +338,8 @@ async def test_sound(
                         sound=sound,
                         volume_percent=100,
                     )
-                ]
+                ],
+                settings=request.app.state.db.get_settings(),
             )
             if normalized_source is not None:
                 playback_source = normalized_source
@@ -365,7 +370,10 @@ async def test_mix(request: Request) -> RedirectResponse:
         return RedirectResponse(url="/sounds", status_code=303)
 
     try:
-        mix_source = request.app.state.sound_mixer.playback_source(layers)
+        mix_source = request.app.state.sound_mixer.playback_source(
+            layers,
+            settings=request.app.state.db.get_settings(),
+        )
     except RuntimeError as exc:
         request.app.state.audio.report_error(str(exc))
         request.session["sound_message"] = str(exc)
@@ -419,7 +427,10 @@ async def preview_builder_mix(
             status_code=400,
         )
     try:
-        preview_source = request.app.state.sound_mixer.preview_source(resolved_layers)
+        preview_source = request.app.state.sound_mixer.preview_source(
+            resolved_layers,
+            settings=db.get_settings(),
+        )
     except RuntimeError as exc:
         return PlainTextResponse(str(exc), status_code=400)
     if preview_source is None or not preview_source.exists():
