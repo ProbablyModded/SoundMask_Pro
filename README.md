@@ -1,5 +1,7 @@
 # SoundMask
 
+For a new installation or fork, start with the [complete project guide](docs/PROJECT-GUIDE.md). For the printable enclosure, CAD sources, renders and wiring diagrams, see the [hardware guide](hardware/enclosure/README.md).
+
 SoundMask is a local-first sound-masking appliance for counseling offices. It runs a FastAPI web UI, watches either Google Calendar or a selected `.ics` feed/file, and loops a chosen local sound through `mpv` whenever an appointment window is active.
 
 See [CHANGELOG.md](CHANGELOG.md) for the running release history.

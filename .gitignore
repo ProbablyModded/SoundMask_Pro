@@ -15,3 +15,7 @@ build/
 *.sock
 *.pid
 /.SoundMask/
+tokens/
+*client_secret*.json
+*token*.json
+*.ics
