@@ -65,6 +65,7 @@ sudo bash scripts/install-linux.sh
 See [`hardware/enclosure/README.md`](hardware/enclosure/README.md) and the full visual walkthrough on the [SoundMask Pro GitHub site](https://probablymodded.github.io/SoundMask_Pro/#hardware) for:
 
 - STL & STEP files (`SoundMask-Base.stl`, `SoundMask-Cover.stl`, `SoundMask-Diffuser.stl`, `SoundMask.step`)
+- Complete parts shopping list ([`hardware/enclosure/SHOPPING-LIST.md`](hardware/enclosure/SHOPPING-LIST.md))
 - CadQuery parametric source (`enclosure.py`) & validator (`verify.py`)
 - Color-coded 3-page wiring guide, schematic PDF, fit guide PDF, and lightbox diffuser assembly
 - ESP32-C3 Arduino sketch (`firmware/esp32_c3_light_controller/esp32_c3_light_controller.ino`)
