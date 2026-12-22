@@ -1339,13 +1339,17 @@ document.addEventListener("DOMContentLoaded", () => {
      ======================================================================== */
   const updatePrompt = document.querySelector("[data-update-prompt]");
   const updateDot = document.querySelector("[data-nav-update-dot]");
-  if (updatePrompt || updateDot) {
+  const updateDotSub = document.querySelector("[data-nav-update-dot-sub]");
+  if (updatePrompt || updateDot || updateDotSub) {
     fetch("/updates/status", { headers: { Accept: "application/json" } })
       .then((res) => (res.ok ? res.json() : null))
       .then((status) => {
         if (!status) return;
         if (updateDot instanceof HTMLElement) {
           updateDot.hidden = !status.update_available;
+        }
+        if (updateDotSub instanceof HTMLElement) {
+          updateDotSub.hidden = !status.update_available;
         }
         if (updatePrompt instanceof HTMLElement && status.prompt_visible) {
           const shortSha = status.latest_commit ? String(status.latest_commit).slice(0, 7) : "";
@@ -1367,5 +1371,191 @@ document.addEventListener("DOMContentLoaded", () => {
         }
       })
       .catch(() => {});
+  }
+
+  /* ========================================================================
+     16. First-Run Setup Wizard (/welcome)
+     ======================================================================== */
+  const wizard = document.querySelector("[data-wizard]");
+  if (wizard instanceof HTMLElement) {
+    const steps = Array.from(wizard.querySelectorAll("[data-wizard-step]"));
+    const dots = Array.from(wizard.querySelectorAll("[data-wizard-dot]"));
+    const progressFill = wizard.querySelector("[data-wizard-progress]");
+    const tzInput = wizard.querySelector("[data-wizard-tz]");
+    const volSlider = wizard.querySelector("[data-wizard-vol]");
+    const volOut = wizard.querySelector("[data-wizard-vol-out]");
+    const icsBox = wizard.querySelector("[data-wizard-ics-box]");
+    const fp = wizard.querySelector("[data-wizard-fp]");
+    const lightsToggle = wizard.querySelector("[data-wizard-lights-toggle]");
+    const ledColorInput = wizard.querySelector("[data-wizard-led-color]");
+    const ledEffectInput = wizard.querySelector("[data-wizard-led-effect]");
+    let currentStep = 0;
+
+    // Auto-detect browser timezone if left empty
+    if (tzInput instanceof HTMLInputElement && !tzInput.value.trim()) {
+      try {
+        const detected = Intl.DateTimeFormat().resolvedOptions().timeZone;
+        if (detected) tzInput.value = detected;
+      } catch (_err) {}
+    }
+
+    let activeAuditionAudios = [];
+    let activeAuditionCtx = null;
+    let activeAuditionSrc = null;
+    let activePreviewBtn = null;
+
+    const stopWizardAudio = () => {
+      activeAuditionAudios.forEach((a) => { try { a.pause(); a.src = ""; } catch (_err) {} });
+      activeAuditionAudios = [];
+      if (activeAuditionSrc) { try { activeAuditionSrc.stop(); } catch (_err) {} activeAuditionSrc = null; }
+      if (activePreviewBtn) {
+        activePreviewBtn.classList.remove("is-playing");
+        const lbl = activePreviewBtn.querySelector("[data-preview-label]");
+        if (lbl) lbl.textContent = "Listen";
+        activePreviewBtn = null;
+      }
+    };
+
+    const updateSummary = () => {
+      const checkedSpace = wizard.querySelector('input[name="space_type"]:checked');
+      const checkedSound = wizard.querySelector('input[name="sound_mood"]:checked');
+      const checkedTrigger = wizard.querySelector('input[name="trigger_choice"]:checked');
+      const sSpace = wizard.querySelector('[data-summary-out="space"]');
+      const sSound = wizard.querySelector('[data-summary-out="sound"]');
+      const sVol = wizard.querySelector('[data-summary-out="volume"]');
+      const sTrig = wizard.querySelector('[data-summary-out="trigger"]');
+      if (sSpace && checkedSpace) sSpace.textContent = checkedSpace.getAttribute("data-summary-space") || "";
+      if (sSound && checkedSound) sSound.textContent = checkedSound.getAttribute("data-summary-sound") || "";
+      if (sVol && volSlider instanceof HTMLInputElement) sVol.textContent = `${volSlider.value}%`;
+      if (sTrig && checkedTrigger) sTrig.textContent = checkedTrigger.getAttribute("data-summary-trigger") || "";
+    };
+
+    const showStep = (idx) => {
+      stopWizardAudio();
+      currentStep = Math.max(0, Math.min(steps.length - 1, idx));
+      steps.forEach((step, i) => { step.hidden = i !== currentStep; });
+      dots.forEach((dot, i) => {
+        dot.classList.toggle("is-active", i === currentStep);
+        dot.classList.toggle("is-done", i < currentStep);
+      });
+      if (progressFill instanceof HTMLElement) {
+        progressFill.style.width = `${((currentStep + 1) / Math.max(1, steps.length)) * 100}%`;
+      }
+      if (currentStep === steps.length - 1) updateSummary();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    };
+
+    wizard.querySelectorAll("[data-wizard-next]").forEach((btn) => {
+      btn.addEventListener("click", () => showStep(currentStep + 1));
+    });
+    wizard.querySelectorAll("[data-wizard-prev]").forEach((btn) => {
+      btn.addEventListener("click", () => showStep(currentStep - 1));
+    });
+
+    if (volSlider instanceof HTMLInputElement && volOut) {
+      const syncVol = () => {
+        volOut.textContent = `${volSlider.value}%`;
+        const min = Number(volSlider.min || "0");
+        const max = Number(volSlider.max || "100");
+        volSlider.style.setProperty("--fill", `${((Number(volSlider.value) - min) / Math.max(1, max - min)) * 100}%`);
+      };
+      volSlider.addEventListener("input", syncVol);
+      syncVol();
+    }
+
+    wizard.querySelectorAll("[data-wizard-trigger]").forEach((radio) => {
+      radio.addEventListener("change", () => {
+        if (icsBox instanceof HTMLElement) {
+          icsBox.hidden = !(radio instanceof HTMLInputElement && radio.value === "ics" && radio.checked);
+        }
+      });
+    });
+
+    const syncWizardFp = () => {
+      if (!(fp instanceof HTMLElement)) return;
+      const checkedSwatch = wizard.querySelector('input[name="led_theme_choice"]:checked');
+      const color = checkedSwatch ? (checkedSwatch.getAttribute("data-color") || "#2D9BF0") : "#2D9BF0";
+      const effect = checkedSwatch ? (checkedSwatch.getAttribute("data-effect") || "solid") : "solid";
+      const enabled = lightsToggle instanceof HTMLInputElement ? lightsToggle.checked : true;
+      fp.style.setProperty("--fp-color", color);
+      fp.style.setProperty("--fp-brightness", enabled ? "0.9" : "0.18");
+      fp.setAttribute("data-effect", enabled ? effect : "off");
+      if (ledColorInput instanceof HTMLInputElement) ledColorInput.value = color;
+      if (ledEffectInput instanceof HTMLInputElement) ledEffectInput.value = effect;
+    };
+    if (lightsToggle) lightsToggle.addEventListener("change", syncWizardFp);
+    wizard.querySelectorAll('input[name="led_theme_choice"]').forEach((r) => {
+      r.addEventListener("change", () => {
+        if (lightsToggle instanceof HTMLInputElement) lightsToggle.checked = true;
+        syncWizardFp();
+      });
+    });
+    syncWizardFp();
+
+    wizard.querySelectorAll("[data-wizard-sound-preview]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const wasSame = activePreviewBtn === btn;
+        stopWizardAudio();
+        if (wasSame) return;
+
+        const vol = volSlider instanceof HTMLInputElement ? Number(volSlider.value || "60") / 100 : 0.6;
+        const urlsRaw = (btn.getAttribute("data-preview-urls") || "").trim();
+        const noiseOnly = btn.getAttribute("data-noise-only") === "true";
+
+        if (noiseOnly || !urlsRaw) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) {
+            activeAuditionCtx = activeAuditionCtx || new AudioCtx();
+            if (activeAuditionCtx.state === "suspended") await activeAuditionCtx.resume();
+            const len = activeAuditionCtx.sampleRate * 3;
+            const buf = activeAuditionCtx.createBuffer(1, len, activeAuditionCtx.sampleRate);
+            const ch = buf.getChannelData(0);
+            let b0 = 0, b1 = 0, b2 = 0;
+            for (let i = 0; i < len; i += 1) {
+              const w = Math.random() * 2 - 1;
+              b0 = 0.997 * b0 + w * 0.029;
+              b1 = 0.985 * b1 + w * 0.032;
+              b2 = 0.950 * b2 + w * 0.048;
+              ch[i] = (b0 + b1 + b2 + w * 0.015) * 0.65;
+            }
+            const src = activeAuditionCtx.createBufferSource();
+            const gain = activeAuditionCtx.createGain();
+            gain.gain.value = Math.max(0.05, Math.min(0.6, vol * 0.55));
+            src.buffer = buf;
+            src.loop = true;
+            src.connect(gain);
+            gain.connect(activeAuditionCtx.destination);
+            src.start();
+            activeAuditionSrc = src;
+          }
+        } else {
+          urlsRaw.split(",").forEach((entry) => {
+            const [url, pct] = entry.split(":");
+            if (!url) return;
+            const audio = new Audio(url);
+            audio.loop = true;
+            audio.volume = Math.max(0.05, Math.min(1, (Number(pct || "100") / 100) * vol));
+            audio.play().catch(() => {});
+            activeAuditionAudios.push(audio);
+          });
+        }
+
+        btn.classList.add("is-playing");
+        const lbl = btn.querySelector("[data-preview-label]");
+        if (lbl) lbl.textContent = "Stop";
+        activePreviewBtn = btn;
+      });
+    });
+
+    const chimeBtn = wizard.querySelector("[data-wizard-chime-preview]");
+    if (chimeBtn) {
+      chimeBtn.addEventListener("click", () => {
+        const audio = new Audio("/sounds/chime-preview");
+        audio.volume = 0.65;
+        audio.play().catch(() => {});
+      });
+    }
+
+    showStep(0);
   }
 });

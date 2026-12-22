@@ -31,65 +31,67 @@
 
         <div class="sidebar-status-chip" data-sidebar-status data-state="idle">
           <span class="status-dot" aria-hidden="true"></span>
-          <span class="sidebar-status-text" data-sidebar-status-text>Standing by</span>
+          <span class="sidebar-status-text" data-sidebar-status-text>Ready</span>
         </div>
 
         <details class="sidebar-accordion" data-sidebar-accordion open>
           <summary class="sidebar-summary">
-            <span>Navigation</span>
+            <span>Menu</span>
             <span class="sidebar-toggle-icon" aria-hidden="true"></span>
           </summary>
           <div class="sidebar-body">
-            <div class="nav-group">
-              <span class="nav-group-label">Monitor</span>
-              <nav class="nav-list" aria-label="Monitor">
-                <a class="nav-link {% if request.url.path == '/' %}active{% endif %}" href="/">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>
-                  <span>Dashboard</span>
-                </a>
-                <a class="nav-link {% if request.url.path.startswith('/calendar-view') %}active{% endif %}" href="/calendar-view">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-                  <span>Calendar</span>
-                </a>
-                <a class="nav-link {% if request.url.path.startswith('/kiosk') %}active{% endif %}" href="/kiosk">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="18" x2="12" y2="21"/></svg>
-                  <span>Kiosk View</span>
-                </a>
-              </nav>
-            </div>
+            {% set on_more = request.url.path.startswith('/scenes') or request.url.path == '/calendar' or request.url.path.startswith('/calendar/') or request.url.path.startswith('/calibration') or request.url.path.startswith('/kiosk') or request.url.path.startswith('/logs') or request.url.path.startswith('/updates') %}
+            <nav class="nav-list" aria-label="Main navigation">
+              <a class="nav-link {% if request.url.path == '/' %}active{% endif %}" href="/">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+                <span>Home</span>
+              </a>
+              <a class="nav-link {% if request.url.path.startswith('/sounds') %}active{% endif %}" href="/sounds">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+                <span>Sounds</span>
+              </a>
+              <a class="nav-link {% if request.url.path.startswith('/calendar-view') %}active{% endif %}" href="/calendar-view">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                <span>Schedule</span>
+              </a>
+              <a class="nav-link {% if request.url.path.startswith('/lights') %}active{% endif %}" href="/lights">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+                <span>Lights</span>
+              </a>
+              <a class="nav-link {% if request.url.path.startswith('/settings') %}active{% endif %}" href="/settings">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1.02 1.51 1H21a2 2 0 1 1 0 4h-.09c-.74-.02-1.25.4-1.51 1Z"/></svg>
+                <span>Settings</span>
+              </a>
+            </nav>
 
-            <div class="nav-group">
-              <span class="nav-group-label">Studio</span>
-              <nav class="nav-list" aria-label="Studio">
-                <a class="nav-link {% if request.url.path.startswith('/sounds') %}active{% endif %}" href="/sounds">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
-                  <span>Sounds &amp; Mixes</span>
-                </a>
+            <details class="nav-more-drawer" {% if on_more %}open{% endif %}>
+              <summary class="nav-more-summary">
+                <span>More tools</span>
+                <span class="nav-more-right">
+                  <span class="nav-update-dot" data-nav-update-dot hidden aria-label="Update available"></span>
+                  <span class="nav-more-chevron" aria-hidden="true"></span>
+                </span>
+              </summary>
+              <nav class="nav-list nav-list-sub" aria-label="More tools">
                 <a class="nav-link {% if request.url.path.startswith('/scenes') %}active{% endif %}" href="/scenes">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg>
                   <span>Scenes &amp; Auto</span>
                 </a>
-                <a class="nav-link {% if request.url.path.startswith('/lights') %}active{% endif %}" href="/lights">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
-                  <span>Session Lights</span>
-                </a>
-              </nav>
-            </div>
-
-            <div class="nav-group">
-              <span class="nav-group-label">System</span>
-              <nav class="nav-list" aria-label="System">
                 <a class="nav-link {% if request.url.path == '/calendar' or request.url.path.startswith('/calendar/') %}active{% endif %}" href="/calendar">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
                   <span>Calendar Sync</span>
                 </a>
                 <a class="nav-link {% if request.url.path.startswith('/calibration') %}active{% endif %}" href="/calibration">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12h4l3-7 4 14 3-7h6"/></svg>
-                  <span>Calibration</span>
+                  <span>Room Tuning</span>
                 </a>
-                <a class="nav-link {% if request.url.path.startswith('/settings') %}active{% endif %}" href="/settings">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
-                  <span>Settings</span>
+                <a class="nav-link" href="/kiosk">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="18" x2="12" y2="21"/></svg>
+                  <span>Tablet View</span>
+                </a>
+                <a class="nav-link" href="/welcome">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+                  <span>Setup Wizard</span>
                 </a>
                 <a class="nav-link {% if request.url.path.startswith('/logs') %}active{% endif %}" href="/logs">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
@@ -98,10 +100,10 @@
                 <a class="nav-link {% if request.url.path.startswith('/updates') %}active{% endif %}" href="/updates">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
                   <span>Updates</span>
-                  <span class="nav-update-dot" data-nav-update-dot hidden aria-label="Update available"></span>
+                  <span class="nav-update-dot" data-nav-update-dot-sub hidden aria-label="Update available"></span>
                 </a>
               </nav>
-            </div>
+            </details>
 
             <div class="sidebar-footer">
               <button type="button" class="sidebar-utility-btn" data-theme-toggle aria-label="Toggle color theme">
@@ -113,7 +115,7 @@
               <form action="/logout" method="post">
                 <button type="submit" class="sidebar-utility-btn ghost-logout">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
-                  <span>Logout</span>
+                  <span>Log out</span>
                 </button>
               </form>
             </div>
@@ -134,7 +136,7 @@
               <a class="button-link secondary btn-sm" href="/updates">Details</a>
               <form action="/updates/dismiss" method="post">
                 <input type="hidden" name="commit" value="" data-update-prompt-commit />
-                <button type="submit" class="ghost btn-sm">Remind Later</button>
+                <button type="submit" class="ghost btn-sm">Later</button>
               </form>
             </div>
           </section>

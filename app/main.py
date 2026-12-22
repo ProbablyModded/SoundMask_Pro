@@ -36,6 +36,7 @@ from app.routes import (
     sounds_router,
     studio_tools_router,
     updates_router,
+    welcome_router,
 )
 from app.scheduler import SoundMaskScheduler
 from app.sound_mixer import SoundMixManager
@@ -107,6 +108,7 @@ app.state.light_controller = light_controller
 app.state.light_firmware = light_firmware
 
 app.include_router(dashboard_router)
+app.include_router(welcome_router)
 app.include_router(api_router)
 app.include_router(studio_tools_router)
 app.include_router(calendar_view_router)
@@ -154,7 +156,7 @@ async def setup_password(
         hash_password(password),
     )
     request.session["authenticated"] = True
-    return RedirectResponse(url="/", status_code=303)
+    return RedirectResponse(url="/welcome", status_code=303)
 
 
 @app.get("/login", response_class=HTMLResponse)

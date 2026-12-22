@@ -4,15 +4,17 @@
 <section class="panel stack">
   <div class="section-heading">
     <div>
-      <p class="eyebrow">Configuration</p>
-      <h1>Playback &amp; DSP tuning</h1>
-      <p class="muted">Fine-tune calendar windows, active hours, speaker protection, and acoustic shaping.</p>
+      <p class="eyebrow">Settings</p>
+      <h1>Preferences</h1>
+      <p class="muted">Adjust when SoundMask plays and how your speakers sound. Advanced tools stay tucked neatly below.</p>
     </div>
+    <a class="button-link secondary btn-sm" href="/welcome">Re-run Setup Wizard</a>
   </div>
+
   {% if settings_message %}
   <section class="banner info-banner">
     <div>
-      <strong>Settings updated</strong>
+      <strong>Saved</strong>
       <p class="muted">{{ settings_message }}</p>
     </div>
   </section>
@@ -20,43 +22,24 @@
   {% if settings_error %}
   <section class="banner danger-banner">
     <div>
-      <strong>Settings issue</strong>
+      <strong>Please check your input</strong>
       <p class="muted">{{ settings_error }}</p>
     </div>
   </section>
   {% endif %}
+
   <form method="post" class="stack" data-settings-form>
     <div class="grid-two">
       <section class="subpanel stack">
-        <h2>Scheduling &amp; Clock</h2>
+        <h2>When to play</h2>
         <div class="form-grid">
           <label>
-            Trigger mode
+            How sessions are detected
             <select name="trigger_mode">
-              {% for mode, label in [('freebusy', 'FreeBusy (privacy default)'), ('title_match', 'Title Match'), ('fake', 'Fake Mode (testing)')] %}
+              {% for mode, label in [('freebusy', 'Calendar busy times (most private)'), ('title_match', 'Matching event titles'), ('fake', 'Test mode (manual pretend sessions)')] %}
               <option value="{{ mode }}" {% if settings.trigger_mode == mode %}selected{% endif %}>{{ label }}</option>
               {% endfor %}
             </select>
-          </label>
-          <label>
-            Sync interval (sec)
-            <input type="number" min="15" name="calendar_sync_interval_seconds" value="{{ settings.calendar_sync_interval_seconds }}" />
-          </label>
-          <label>
-            Start buffer (min)
-            <input type="number" min="0" name="start_buffer_minutes" value="{{ settings.start_buffer_minutes }}" />
-          </label>
-          <label>
-            End buffer (min)
-            <input type="number" min="0" name="end_buffer_minutes" value="{{ settings.end_buffer_minutes }}" />
-          </label>
-          <label>
-            Active hours start
-            <input type="time" name="active_hours_start" value="{{ settings.active_hours_start }}" />
-          </label>
-          <label>
-            Active hours end
-            <input type="time" name="active_hours_end" value="{{ settings.active_hours_end }}" />
           </label>
           <label>
             Timezone
@@ -65,7 +48,7 @@
               name="timezone_name"
               list="common-timezone-options"
               value="{% if settings.timezone_name != 'system' %}{{ settings.timezone_name }}{% endif %}"
-              placeholder="System ({{ timezone_info.system_name }})"
+              placeholder="Auto ({{ timezone_info.system_name }})"
               spellcheck="false"
               autocomplete="off"
             />
@@ -76,26 +59,33 @@
             </datalist>
           </label>
           <label>
-            Max event duration (min)
-            <input type="number" min="15" name="max_event_duration_minutes" value="{{ settings.max_event_duration_minutes }}" />
+            Start early (min)
+            <input type="number" min="0" name="start_buffer_minutes" value="{{ settings.start_buffer_minutes }}" />
           </label>
           <label>
-            Manual play duration (min)
-            <input type="number" min="1" name="manual_play_duration_minutes" value="{{ settings.manual_play_duration_minutes }}" />
+            Keep playing after (min)
+            <input type="number" min="0" name="end_buffer_minutes" value="{{ settings.end_buffer_minutes }}" />
+          </label>
+          <label>
+            Earliest hour
+            <input type="time" name="active_hours_start" value="{{ settings.active_hours_start }}" />
+          </label>
+          <label>
+            Latest hour
+            <input type="time" name="active_hours_end" value="{{ settings.active_hours_end }}" />
           </label>
         </div>
-        <div class="stack" style="gap: 0.55rem;">
-          <label class="checkbox"><input type="checkbox" name="active_hours_enabled" {% if settings.active_hours_enabled %}checked{% endif %} /> Restrict playback to active hours</label>
-          <label class="checkbox"><input type="checkbox" name="ignore_all_day_events" {% if settings.ignore_all_day_events %}checked{% endif %} /> Ignore all-day events</label>
-          <label class="checkbox"><input type="checkbox" name="debug_store_event_summaries" {% if settings.debug_store_event_summaries %}checked{% endif %} /> Debug store hashed event summaries</label>
+        <div class="stack" style="gap: 0.5rem;">
+          <label class="checkbox"><input type="checkbox" name="active_hours_enabled" {% if settings.active_hours_enabled %}checked{% endif %} /> Only auto-play during these hours</label>
+          <label class="checkbox"><input type="checkbox" name="ignore_all_day_events" {% if settings.ignore_all_day_events %}checked{% endif %} /> Skip all-day calendar events</label>
         </div>
       </section>
 
       <section class="subpanel stack">
-        <h2>Audio &amp; DSP Profile</h2>
+        <h2>Sound &amp; speaker style</h2>
         <div class="form-grid">
           <label>
-            Sound profile
+            Sound style
             <select
               name="sound_profile_id"
               data-audio-profile-select
@@ -107,7 +97,7 @@
             </select>
           </label>
           <label>
-            Speaker profile
+            Speaker type
             <select
               name="speaker_profile_id"
               data-speaker-profile-select
@@ -118,8 +108,36 @@
               {% endfor %}
             </select>
           </label>
+          <label>
+            Default volume (%)
+            <input type="number" min="0" max="{{ max_volume_percent }}" name="volume_percent" value="{{ settings.volume_percent }}" />
+          </label>
+          <label>
+            Speaker output
+            <select name="audio_output_device">
+              {% for device in audio_output_devices %}
+              <option value="{{ device.id }}" {% if settings.audio_output_device == device.id %}selected{% endif %}>{{ device.label }}</option>
+              {% endfor %}
+            </select>
+          </label>
+          <label>
+            Fade in (sec)
+            <input type="number" min="0" name="fade_in_seconds" value="{{ settings.fade_in_seconds }}" />
+          </label>
+          <label>
+            Fade out (sec)
+            <input type="number" min="0" name="fade_out_seconds" value="{{ settings.fade_out_seconds }}" />
+          </label>
         </div>
+      </section>
+    </div>
 
+    <details class="note-card advanced-audio-card" {% if settings.advanced_audio_settings_enabled %}open{% endif %}>
+      <summary class="advanced-audio-summary">
+        <span>Sound curve &amp; advanced tuning</span>
+        <span class="muted small-text">Optional · EQ, sync rate, and manual timer</span>
+      </summary>
+      <div class="stack advanced-audio-body">
         <div class="eq-visualizer-card" data-eq-visualizer>
           <div class="eq-visualizer-header">
             <div>
@@ -129,7 +147,7 @@
             <span class="status-pill neutral mono" data-eq-limiter-badge>Ceiling {{ effective_audio_profile.limiter_ceiling_db }} dB</span>
           </div>
           <p class="muted small-text" style="margin: 0;" data-audio-profile-description>{{ effective_audio_profile.sound_profile_description }}</p>
-          <svg class="eq-svg" viewBox="0 0 460 150" role="img" aria-label="Estimated DSP frequency response curve" data-eq-svg>
+          <svg class="eq-svg" viewBox="0 0 460 150" role="img" aria-label="Frequency response curve" data-eq-svg>
             <defs>
               <linearGradient id="eqAreaGrad" x1="0" y1="0" x2="0" y2="1">
                 <stop offset="0%" stop-color="var(--accent)" stop-opacity="0.34" />
@@ -155,223 +173,158 @@
 
         <div class="form-grid">
           <label>
-            Volume &amp; boost (%)
-            <input type="number" min="0" max="{{ max_volume_percent }}" name="volume_percent" value="{{ settings.volume_percent }}" />
+            Calendar check interval (sec)
+            <input type="number" min="15" name="calendar_sync_interval_seconds" value="{{ settings.calendar_sync_interval_seconds }}" />
           </label>
           <label>
-            Output device
-            <select name="audio_output_device">
-              {% for device in audio_output_devices %}
-              <option value="{{ device.id }}" {% if settings.audio_output_device == device.id %}selected{% endif %}>{{ device.label }}</option>
-              {% endfor %}
-            </select>
+            Longest valid session (min)
+            <input type="number" min="15" name="max_event_duration_minutes" value="{{ settings.max_event_duration_minutes }}" />
           </label>
           <label>
-            Fade in (sec)
-            <input type="number" min="0" name="fade_in_seconds" value="{{ settings.fade_in_seconds }}" />
-          </label>
-          <label>
-            Fade out (sec)
-            <input type="number" min="0" name="fade_out_seconds" value="{{ settings.fade_out_seconds }}" />
+            "Play Now" length (min)
+            <input type="number" min="1" name="manual_play_duration_minutes" value="{{ settings.manual_play_duration_minutes }}" />
           </label>
         </div>
+        <label class="checkbox"><input type="checkbox" name="debug_store_event_summaries" {% if settings.debug_store_event_summaries %}checked{% endif %} /> Debug: store hashed event summaries</label>
+        <label class="checkbox"><input type="checkbox" name="advanced_audio_settings_enabled" {% if settings.advanced_audio_settings_enabled %}checked{% endif %} data-adv-enabled /> Enable custom EQ overrides</label>
+        <label class="checkbox"><input type="checkbox" name="advanced_audio_allow_unsafe_highpass" {% if settings.advanced_audio_allow_unsafe_highpass %}checked{% endif %} data-adv-unsafe-hp /> Allow lower high-pass than speaker recommendation</label>
+        <div class="form-grid">
+          <label>
+            High-pass (Hz)
+            <input type="number" min="20" max="20000" name="advanced_audio_highpass_hz" value="{{ settings.advanced_audio_highpass_hz }}" placeholder="{{ effective_audio_profile.highpass_hz }}" data-adv-hp />
+          </label>
+          <label>
+            Limiter ceiling (dB)
+            <input type="number" step="0.1" min="-12" max="-0.1" name="advanced_audio_limiter_ceiling_db" value="{{ settings.advanced_audio_limiter_ceiling_db }}" placeholder="{{ effective_audio_profile.limiter_ceiling_db }}" data-adv-limiter />
+          </label>
+          <label>
+            Low shelf freq (Hz)
+            <input type="number" min="20" max="20000" name="advanced_audio_low_shelf_freq_hz" value="{{ settings.advanced_audio_low_shelf_freq_hz }}" placeholder="{% if effective_audio_profile.low_shelf %}{{ effective_audio_profile.low_shelf.freq_hz }}{% endif %}" data-adv-ls-freq />
+          </label>
+          <label>
+            Low shelf gain (dB)
+            <input type="number" step="0.1" min="-18" max="18" name="advanced_audio_low_shelf_gain_db" value="{{ settings.advanced_audio_low_shelf_gain_db }}" placeholder="{% if effective_audio_profile.low_shelf %}{{ effective_audio_profile.low_shelf.gain_db }}{% endif %}" data-adv-ls-gain />
+          </label>
+          <label>
+            High shelf freq (Hz)
+            <input type="number" min="20" max="20000" name="advanced_audio_high_shelf_freq_hz" value="{{ settings.advanced_audio_high_shelf_freq_hz }}" placeholder="{% if effective_audio_profile.high_shelf %}{{ effective_audio_profile.high_shelf.freq_hz }}{% endif %}" data-adv-hs-freq />
+          </label>
+          <label>
+            High shelf gain (dB)
+            <input type="number" step="0.1" min="-18" max="18" name="advanced_audio_high_shelf_gain_db" value="{{ settings.advanced_audio_high_shelf_gain_db }}" placeholder="{% if effective_audio_profile.high_shelf %}{{ effective_audio_profile.high_shelf.gain_db }}{% endif %}" data-adv-hs-gain />
+          </label>
+        </div>
+        <label>
+          Parametric EQ bands (JSON)
+          <textarea name="advanced_audio_eq_bands_json" rows="4" spellcheck="false" placeholder="{{ advanced_eq_placeholder }}" data-adv-eq>{{ settings.advanced_audio_eq_bands_json }}</textarea>
+        </label>
+      </div>
+    </details>
 
-        <details class="note-card advanced-audio-card" {% if settings.advanced_audio_settings_enabled %}open{% endif %}>
-          <summary class="advanced-audio-summary">
-            <span>Advanced DSP overrides</span>
-            <span class="muted small-text">{{ 'Active' if settings.advanced_audio_settings_enabled else 'Expand' }}</span>
-          </summary>
-          <div class="stack advanced-audio-body">
-            <label class="checkbox"><input type="checkbox" name="advanced_audio_settings_enabled" {% if settings.advanced_audio_settings_enabled %}checked{% endif %} data-adv-enabled /> Enable advanced overrides</label>
-            <label class="checkbox"><input type="checkbox" name="advanced_audio_allow_unsafe_highpass" {% if settings.advanced_audio_allow_unsafe_highpass %}checked{% endif %} data-adv-unsafe-hp /> Allow lower high-pass than speaker recommendation</label>
-            <div class="form-grid">
-              <label>
-                High-pass (Hz)
-                <input type="number" min="20" max="20000" name="advanced_audio_highpass_hz" value="{{ settings.advanced_audio_highpass_hz }}" placeholder="{{ effective_audio_profile.highpass_hz }}" data-adv-hp />
-              </label>
-              <label>
-                Limiter ceiling (dB)
-                <input type="number" step="0.1" min="-12" max="-0.1" name="advanced_audio_limiter_ceiling_db" value="{{ settings.advanced_audio_limiter_ceiling_db }}" placeholder="{{ effective_audio_profile.limiter_ceiling_db }}" data-adv-limiter />
-              </label>
-              <label>
-                Low shelf freq (Hz)
-                <input type="number" min="20" max="20000" name="advanced_audio_low_shelf_freq_hz" value="{{ settings.advanced_audio_low_shelf_freq_hz }}" placeholder="{% if effective_audio_profile.low_shelf %}{{ effective_audio_profile.low_shelf.freq_hz }}{% endif %}" data-adv-ls-freq />
-              </label>
-              <label>
-                Low shelf gain (dB)
-                <input type="number" step="0.1" min="-18" max="18" name="advanced_audio_low_shelf_gain_db" value="{{ settings.advanced_audio_low_shelf_gain_db }}" placeholder="{% if effective_audio_profile.low_shelf %}{{ effective_audio_profile.low_shelf.gain_db }}{% endif %}" data-adv-ls-gain />
-              </label>
-              <label>
-                High shelf freq (Hz)
-                <input type="number" min="20" max="20000" name="advanced_audio_high_shelf_freq_hz" value="{{ settings.advanced_audio_high_shelf_freq_hz }}" placeholder="{% if effective_audio_profile.high_shelf %}{{ effective_audio_profile.high_shelf.freq_hz }}{% endif %}" data-adv-hs-freq />
-              </label>
-              <label>
-                High shelf gain (dB)
-                <input type="number" step="0.1" min="-18" max="18" name="advanced_audio_high_shelf_gain_db" value="{{ settings.advanced_audio_high_shelf_gain_db }}" placeholder="{% if effective_audio_profile.high_shelf %}{{ effective_audio_profile.high_shelf.gain_db }}{% endif %}" data-adv-hs-gain />
-              </label>
-            </div>
-            <label>
-              Parametric EQ bands (JSON)
-              <textarea name="advanced_audio_eq_bands_json" rows="5" spellcheck="false" placeholder="{{ advanced_eq_placeholder }}" data-adv-eq>{{ settings.advanced_audio_eq_bands_json }}</textarea>
-            </label>
-          </div>
-        </details>
-      </section>
-    </div>
     <div class="button-row">
       <button type="submit">Save Settings</button>
     </div>
   </form>
 </section>
 
-<section class="panel stack">
-  <div class="section-heading">
+<details class="panel collapsible-panel" {% if network_status.request_pending or network_error or network_status.last_error %}open{% endif %}>
+  <summary class="collapsible-summary">
     <div>
-      <p class="eyebrow">Network</p>
-      <h2>Web access port</h2>
+      <strong>Web access port</strong>
+      <span class="muted small-text">Currently port {{ network_status.current_port }}</span>
     </div>
+    <span class="status-pill neutral">Network</span>
+  </summary>
+  <div class="collapsible-body stack">
+    {% if network_status.request_pending %}
+    <section class="banner info-banner">
+      <div><strong>Port change queued</strong><p class="muted">Switching to port {{ network_status.pending_port }}. Reconnect at {{ network_status.pending_soundmask_url }}.</p></div>
+    </section>
+    {% endif %}
+    {% if network_error %}
+    <section class="banner warning-banner"><div><strong>Blocked</strong><p class="muted">{{ network_error }}</p></div></section>
+    {% endif %}
+    {% if network_status.last_error %}
+    <section class="banner warning-banner"><div><strong>Issue</strong><p class="muted">{{ network_status.last_error }}</p></div></section>
+    {% endif %}
+    {% if network_supported %}
+    <div class="grid-two">
+      <article class="subpanel stack">
+        <h3>Current address</h3>
+        <div class="status-stack">
+          <div class="status-row"><span>mDNS</span><strong class="mono">{{ network_status.current_soundmask_url }}</strong></div>
+          <div class="status-row"><span>Device IP</span><strong class="mono">{{ network_status.current_device_url }}</strong></div>
+        </div>
+      </article>
+      <form action="/settings/network" method="post" class="subpanel stack">
+        <h3>Change port</h3>
+        <label>Web port <input type="number" min="1" max="65535" name="port" value="{{ network_status.current_port }}" /></label>
+        <div><button type="submit">Apply Port</button></div>
+      </form>
+    </div>
+    {% else %}
+    <p class="muted small-text" style="margin: 0;">In-app port changes run on Linux/Pi appliance installs. In development, launch with <code>soundmask serve --port 8080</code>.</p>
+    {% endif %}
   </div>
-  {% if network_status.request_pending %}
-  <section class="banner info-banner">
-    <div>
-      <strong>Port change queued</strong>
-      <p class="muted">Switching to port {{ network_status.pending_port }}. Reconnect at {{ network_status.pending_soundmask_url }}.</p>
-    </div>
-  </section>
-  {% endif %}
-  {% if network_error %}
-  <section class="banner warning-banner">
-    <div>
-      <strong>Network change blocked</strong>
-      <p class="muted">{{ network_error }}</p>
-    </div>
-  </section>
-  {% endif %}
-  {% if network_status.last_error %}
-  <section class="banner warning-banner">
-    <div>
-      <strong>Network apply issue</strong>
-      <p class="muted">{{ network_status.last_error }}</p>
-    </div>
-  </section>
-  {% endif %}
+</details>
 
-  {% if network_supported %}
-  <div class="grid-two">
-    <article class="subpanel stack">
-      <h3>Current access</h3>
-      <div class="status-stack">
-        <div class="status-row"><span>Port</span><strong class="mono">{{ network_status.current_port }}</strong></div>
-        <div class="status-row"><span>Bind host</span><strong class="mono">{{ network_status.current_host }}</strong></div>
-        <div class="status-row"><span>mDNS address</span><strong class="mono">{{ network_status.current_soundmask_url }}</strong></div>
-        <div class="status-row"><span>Device IP</span><strong class="mono">{{ network_status.current_device_url }}</strong></div>
-      </div>
-    </article>
-    <form action="/settings/network" method="post" class="subpanel stack">
-      <h3>Change port</h3>
-      <label>
-        Web port
-        <input type="number" min="1" max="65535" name="port" value="{{ network_status.current_port }}" />
-      </label>
-      <p class="muted small-text" style="margin: 0;">Port <code>80</code> lets you visit <code>http://soundmask.local</code> with no port number.</p>
-      <div><button type="submit">Apply Network Change</button></div>
-    </form>
-  </div>
-  {% else %}
-  <div class="note-card">
-    <strong>Linux appliance only</strong>
-    <p class="muted">In-app port changes run on Linux systemd installs. In development, launch with <code>soundmask serve --port 8080</code>.</p>
-  </div>
-  {% endif %}
-</section>
-
-<section class="grid-two">
-  <article class="panel stack">
-    <div class="section-heading">
-      <div>
-        <p class="eyebrow">Integrations</p>
-        <h2>Local API, Webhooks &amp; MQTT</h2>
-      </div>
-      <span class="status-pill{% if settings.api_enabled %} ok{% else %} neutral{% endif %}">{{ 'API On' if settings.api_enabled else 'API Off' }}</span>
+<details class="panel collapsible-panel" {% if settings.api_enabled or settings.mqtt_enabled %}open{% endif %}>
+  <summary class="collapsible-summary">
+    <div>
+      <strong>Smart home, API &amp; webhooks</strong>
+      <span class="muted small-text">Connect Home Assistant, Stream Deck, or local buttons</span>
     </div>
-    <p class="muted small-text" style="margin: 0;">Connect Stream Deck, physical buttons, n8n, or Home Assistant via Bearer-token REST API, HMAC-signed webhooks, or MQTT discovery.</p>
+    <span class="status-pill{% if settings.api_enabled or settings.mqtt_enabled %} ok{% else %} neutral{% endif %}">{{ 'Active' if (settings.api_enabled or settings.mqtt_enabled) else 'Off' }}</span>
+  </summary>
+  <div class="collapsible-body">
     <form action="/settings/integrations" method="post" class="stack">
       <div class="subpanel stack" style="gap: 0.65rem;">
         <label class="checkbox"><input type="checkbox" name="api_enabled" {% if settings.api_enabled %}checked{% endif %} /> Enable local REST API (<code>/api/v1/*</code>)</label>
         {% if settings.api_token %}
-        <label>
-          Bearer token
-          <input type="text" readonly value="{{ settings.api_token }}" class="mono small-text" onclick="this.select();" />
-        </label>
+        <label>Bearer token <input type="text" readonly value="{{ settings.api_token }}" class="mono small-text" onclick="this.select();" /></label>
         {% endif %}
       </div>
       <div class="subpanel stack" style="gap: 0.65rem;">
-        <label>
-          Webhook URL (POST on state change)
-          <input type="url" name="webhook_url" value="{{ settings.webhook_url }}" placeholder="http://homeassistant.local:8123/api/webhook/..." />
-        </label>
-        <label>
-          Webhook HMAC secret (leave blank to keep existing)
-          <input type="password" name="webhook_secret" placeholder="{{ 'Configured' if settings.webhook_secret else 'Optional shared secret' }}" autocomplete="new-password" />
-        </label>
+        <label>Webhook URL <input type="url" name="webhook_url" value="{{ settings.webhook_url }}" placeholder="http://homeassistant.local:8123/api/webhook/..." /></label>
+        <label>Webhook secret (leave blank to keep) <input type="password" name="webhook_secret" placeholder="{{ 'Configured' if settings.webhook_secret else 'Optional' }}" autocomplete="new-password" /></label>
       </div>
       <div class="subpanel stack" style="gap: 0.65rem;">
-        <label class="checkbox"><input type="checkbox" name="mqtt_enabled" {% if settings.mqtt_enabled %}checked{% endif %} /> Publish Home Assistant MQTT discovery &amp; state</label>
+        <label class="checkbox"><input type="checkbox" name="mqtt_enabled" {% if settings.mqtt_enabled %}checked{% endif %} /> Publish Home Assistant MQTT discovery</label>
         <div class="form-grid">
-          <label>
-            MQTT broker host
-            <input type="text" name="mqtt_host" value="{{ settings.mqtt_host }}" placeholder="homeassistant.local" />
-          </label>
-          <label>
-            Port
-            <input type="number" min="1" max="65535" name="mqtt_port" value="{{ settings.mqtt_port or 1883 }}" />
-          </label>
-          <label>
-            Topic prefix
-            <input type="text" name="mqtt_topic_prefix" value="{{ settings.mqtt_topic_prefix or 'soundmask' }}" />
-          </label>
-          <label>
-            Username
-            <input type="text" name="mqtt_username" value="{{ settings.mqtt_username }}" placeholder="Optional" />
-          </label>
+          <label>Broker host <input type="text" name="mqtt_host" value="{{ settings.mqtt_host }}" placeholder="homeassistant.local" /></label>
+          <label>Port <input type="number" min="1" max="65535" name="mqtt_port" value="{{ settings.mqtt_port or 1883 }}" /></label>
+          <label>Topic prefix <input type="text" name="mqtt_topic_prefix" value="{{ settings.mqtt_topic_prefix or 'soundmask' }}" /></label>
+          <label>Username <input type="text" name="mqtt_username" value="{{ settings.mqtt_username }}" placeholder="Optional" /></label>
         </div>
-        <label>
-          Password (leave blank to keep existing)
-          <input type="password" name="mqtt_password" placeholder="{{ 'Configured' if settings.mqtt_password else 'Optional' }}" autocomplete="new-password" />
-        </label>
+        <label>Password (leave blank to keep) <input type="password" name="mqtt_password" placeholder="{{ 'Configured' if settings.mqtt_password else 'Optional' }}" autocomplete="new-password" /></label>
       </div>
       <div class="button-row">
         <button type="submit">Save Integrations</button>
-        <button type="submit" formaction="/settings/integrations/rotate-token" class="secondary btn-sm">Rotate API Token</button>
+        <button type="submit" formaction="/settings/integrations/rotate-token" class="secondary btn-sm">Rotate Token</button>
         <button type="submit" formaction="/settings/integrations/test-webhook" class="secondary btn-sm">Test Webhook</button>
         <button type="submit" formaction="/settings/integrations/test-mqtt" class="secondary btn-sm">Push HA MQTT</button>
       </div>
     </form>
-  </article>
+  </div>
+</details>
 
-  <article class="panel stack">
-    <div class="section-heading">
-      <div>
-        <p class="eyebrow">Backup &amp; Restore</p>
-        <h2>Export / import config</h2>
-      </div>
+<details class="panel collapsible-panel">
+  <summary class="collapsible-summary">
+    <div>
+      <strong>Backup &amp; restore</strong>
+      <span class="muted small-text">Download or restore your settings, presets &amp; schedules</span>
     </div>
-    <p class="muted small-text" style="margin: 0;">Download a portable JSON bundle of settings, sound names/categories, mix layers, presets, scheduled scenes, title rules, and ICS feeds. Passwords, API tokens, MQTT credentials, and OAuth secrets are <strong>excluded</strong>.</p>
-    <div class="subpanel stack">
-      <div>
-        <a class="button-link primary" href="/settings/backup/export">Download Backup JSON</a>
-      </div>
-      <hr style="border: 0; border-top: 1px solid var(--line); width: 100%; margin: 0.2rem 0;" />
-      <form action="/settings/backup/import" method="post" enctype="multipart/form-data" class="stack" data-confirm="Importing a backup overwrites current settings, presets, scenes, and rules. Continue?">
-        <label>
-          Restore from backup JSON
-          <input type="file" name="backup_file" accept=".json,application/json" required />
-        </label>
-        <div>
-          <button type="submit" class="secondary">Restore Backup</button>
-        </div>
-      </form>
+    <span class="status-pill neutral">JSON</span>
+  </summary>
+  <div class="collapsible-body stack">
+    <p class="muted small-text" style="margin: 0;">Passwords, API tokens, MQTT passwords, webhook secrets, and OAuth tokens are never included in backups.</p>
+    <div class="button-row">
+      <a class="button-link primary btn-sm" href="/settings/backup/export">Download Backup</a>
     </div>
-  </article>
-</section>
+    <form action="/settings/backup/import" method="post" enctype="multipart/form-data" class="stack" data-confirm="Overwrite current settings, presets, and rules with this backup?">
+      <label>Restore backup JSON <input type="file" name="backup_file" accept=".json,application/json" required /></label>
+      <div><button type="submit" class="secondary btn-sm">Restore Backup</button></div>
+    </form>
+  </div>
+</details>
 {% endblock %}

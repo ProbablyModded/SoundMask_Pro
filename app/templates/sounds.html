@@ -1,12 +1,12 @@
 {% extends 'base.html' %}
-{% block title %}Sounds &amp; Mixes | SoundMask{% endblock %}
+{% block title %}Sounds | SoundMask{% endblock %}
 {% block content %}
 <section class="panel stack">
   <div class="section-heading sounds-hero-heading">
     <div>
-      <p class="eyebrow">Acoustic Studio</p>
-      <h1>Layered soundscapes</h1>
-      <p class="muted">Blend ambient textures and masking noise with independent per-layer levels, loudness normalization, and saved office scenes.</p>
+      <p class="eyebrow">Sounds</p>
+      <h1>Choose your sound</h1>
+      <p class="muted">Turn on the sounds you like, slide their levels, and hit <strong>Play Mix Live</strong> to preview right away.</p>
     </div>
     <form
       action="/actions/volume"
@@ -16,7 +16,7 @@
       data-volume-live="{% if audio_status.backend == 'mpv' %}true{% else %}false{% endif %}"
     >
       <label class="sounds-master-volume-field" for="sounds-master-volume">
-        <span class="eyebrow">Master Output</span>
+        <span class="eyebrow">Room Volume</span>
         <div class="sounds-master-volume-row">
           <input
             id="sounds-master-volume"
@@ -33,12 +33,43 @@
       <noscript><button type="submit" class="secondary btn-sm">Apply</button></noscript>
     </form>
   </div>
+
+  {% if mix_layers %}
+  <div class="current-mix-strip">
+    <div>
+      <span class="eyebrow">Playing mix ({{ selected_layer_count }})</span>
+      <strong style="margin-left: 0.55rem;">{{ mix_summary }}</strong>
+    </div>
+    <div class="button-row compact">
+      <button type="submit" form="sound-mix-form">Save Mix</button>
+      <button type="button" class="btn-play" data-live-mix-toggle>
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+        <span data-live-mix-label>Play Mix Live</span>
+      </button>
+      <form action="/sounds/test-mix" method="post">
+        <button type="submit" class="secondary">Test on Speaker</button>
+      </form>
+      <button type="button" class="ghost btn-sm" data-builder-preview-button>Render Audio</button>
+    </div>
+  </div>
+  {% else %}
+  <div class="button-row">
+    <button type="submit" form="sound-mix-form">Save Mix</button>
+    <button type="button" class="btn-play" data-live-mix-toggle>
+      <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+      <span data-live-mix-label>Play Mix Live</span>
+    </button>
+    <button type="button" class="ghost btn-sm" data-builder-preview-button>Render Audio</button>
+  </div>
+  {% endif %}
+  <audio controls preload="none" class="sound-preview builder-preview-player" data-builder-preview-player data-ready="false"></audio>
+  <p class="muted small-text" style="margin: 0;" data-builder-preview-status>Browser preview plays here without interrupting your office speaker.</p>
 </section>
 
 {% if sound_message %}
 <section class="banner info-banner">
   <div>
-    <strong>Studio update</strong>
+    <strong>Done</strong>
     <p class="muted">{{ sound_message }}</p>
   </div>
 </section>
@@ -56,193 +87,81 @@
 {% if not mix_diagnostics.ffmpeg_available %}
 <section class="banner warning-banner">
   <div>
-    <strong>Layered mixes need <code>ffmpeg</code></strong>
-    <p class="muted">Single-layer playback at <code>100%</code> works without it, but blending multiple layers, DSP profiles, and per-layer levels requires <code>ffmpeg</code>.</p>
+    <strong>Mixing multiple sounds needs <code>ffmpeg</code></strong>
+    <p class="muted">Playing one sound at <code>100%</code> still works fine without it.</p>
   </div>
 </section>
 {% endif %}
 
-<section class="grid-two">
-  <article class="panel stack">
-    <div class="section-heading">
-      <div>
-        <p class="eyebrow">Active Rack</p>
-        <h2>{{ mix_summary }}</h2>
-      </div>
-      <span class="status-pill neutral">{{ selected_layer_count }} layer{% if selected_layer_count != 1 %}s{% endif %}</span>
+<section class="panel stack">
+  <div class="section-heading">
+    <div>
+      <h2>Saved favorites &amp; mixes</h2>
+      <p class="muted small-text">Star (★) your favorites to pin them right on the Home screen.</p>
     </div>
-
-    {% if mix_layers %}
-    <ul class="list-clean compact-list mix-layer-list">
-      {% for layer in mix_layers %}
-      <li>
-        <strong>{{ layer.sound.display_name }}</strong>
-        <div class="layer-meter" aria-hidden="true"><span style="width: {{ layer.volume_percent }}%;"></span></div>
-        <span class="mono muted small-text">{{ layer.volume_percent }}%</span>
-      </li>
-      {% endfor %}
-    </ul>
-    {% else %}
-    <div class="empty-state">
-      <h3>No layers selected</h3>
-      <p class="muted">Toggle one or more sounds below, dial their levels, and save the mix.</p>
-    </div>
-    {% endif %}
-
-    <div class="button-row">
-      <button type="submit" form="sound-mix-form">Save Current Mix</button>
-      <button type="button" class="btn-play" data-live-mix-toggle>
-        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>
-        <span data-live-mix-label>Play Mix Live</span>
-      </button>
-      <form action="/sounds/test-mix" method="post">
-        <button type="submit" class="secondary">Test on Speaker</button>
-      </form>
-      <button type="button" class="secondary" data-builder-preview-button>Render Preview</button>
-    </div>
-
-    <div class="subpanel stack" style="gap: 0.6rem;">
-      <div class="form-grid" style="align-items: end; grid-template-columns: minmax(0, 1fr) auto;">
-        <label>
-          Save draft as preset
-          <input type="text" name="preset_name" form="sound-mix-form" placeholder="e.g. Rain + Warm Brown" />
-        </label>
-        <button type="submit" form="sound-mix-form" formaction="/sounds/presets" class="secondary">Save Preset</button>
-      </div>
-      <audio controls preload="none" class="sound-preview builder-preview-player" data-builder-preview-player data-ready="false"></audio>
-      <p class="muted small-text" style="margin: 0;" data-builder-preview-status><strong>Play Mix Live</strong> auditions all checked layers instantly in your browser via Web Audio API.</p>
-    </div>
-
-    {% if sound_presets %}
-    <div class="stack" style="gap: 0.65rem;">
-      <p class="eyebrow">Saved Scenes</p>
-      <ul class="list-clean compact-list preset-list">
-        {% for preset in sound_presets %}
-        <li class="preset-row">
-          <div class="preset-copy">
-            <div class="preset-heading">
-              <strong>{% if preset.is_favorite %}★ {% endif %}{{ preset.name }}</strong>
-              {% if preset.is_active %}<span class="status-pill ok">Active</span>{% endif %}
-            </div>
-            <p class="muted">{{ preset.summary }}{% if preset.missing_layers %} · {{ preset.missing_layers }} missing{% endif %}</p>
-          </div>
-          <div class="button-row compact">
-            <form action="/sounds/presets/favorite" method="post">
-              <input type="hidden" name="preset_id" value="{{ preset.id }}" />
-              <button type="submit" class="secondary btn-sm" title="{{ 'Unpin from Dashboard' if preset.is_favorite else 'Pin to Dashboard favorites' }}">{{ '★' if preset.is_favorite else '☆' }}</button>
-            </form>
-            <form action="/sounds/presets/apply" method="post">
-              <input type="hidden" name="preset_id" value="{{ preset.id }}" />
-              <button type="submit" class="secondary btn-sm">Load</button>
-            </form>
-            <form action="/sounds/presets/delete" method="post" data-confirm="Delete preset '{{ preset.name }}'?">
-              <input type="hidden" name="preset_id" value="{{ preset.id }}" />
-              <button type="submit" class="danger btn-sm">Delete</button>
-            </form>
-          </div>
-        </li>
-        {% endfor %}
-      </ul>
-    </div>
-    {% endif %}
-  </article>
-
-  <div class="stack">
-    <article class="panel stack">
-      <div class="section-heading">
-        <div>
-          <p class="eyebrow">Seamless Generator</p>
-          <h2>Speech-privacy noise</h2>
-        </div>
-        <span class="status-pill{% if settings.noise_gen_enabled %} ok{% else %} neutral{% endif %}">{{ 'Active' if settings.noise_gen_enabled else 'Off' }}</span>
-      </div>
-      <form action="/scenes/noise-generator" method="post" class="stack" style="gap: 0.75rem;">
-        <input type="hidden" name="redirect_to" value="/sounds" />
-        <label class="checkbox"><input type="checkbox" name="noise_gen_enabled" {% if settings.noise_gen_enabled %}checked{% endif %} /> Layer procedural noise on device playback</label>
-        <div class="form-grid" style="align-items: end;">
-          <label>
-            Contour
-            <select name="noise_gen_type" data-noise-type-select>
-              {% for n_key, n_label, _n_desc in noise_types %}
-              <option value="{{ n_key }}" {% if settings.noise_gen_type == n_key %}selected{% endif %}>{{ n_label }}</option>
-              {% endfor %}
-            </select>
-          </label>
-          <label>
-            Level (%)
-            <input type="range" min="0" max="100" name="noise_gen_volume_percent" value="{{ settings.noise_gen_volume_percent }}" data-noise-level-slider />
-          </label>
-        </div>
-        <div class="button-row compact">
-          <button type="submit" class="btn-sm">Save Noise Layer</button>
-          <button type="button" class="secondary btn-sm" data-noise-preview-toggle>Audition Live</button>
-        </div>
-      </form>
-    </article>
-
-    <article class="panel stack">
-      <div class="section-heading">
-        <div>
-          <p class="eyebrow">Import</p>
-          <h2>Add custom audio</h2>
-        </div>
-      </div>
-      <form action="/sounds/upload" method="post" enctype="multipart/form-data" class="stack" data-dropzone-form>
-        <div class="dropzone" data-dropzone>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="28" height="28" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-          <div>
-            <strong>Drag &amp; drop audio files here</strong>
-            <p class="muted small-text" style="margin: 0.15rem 0 0;">WAV, MP3, OGG, or FLAC · up to 50 MB each</p>
-          </div>
-          <input type="file" name="sound_file" accept=".wav,.mp3,.ogg,.flac,audio/*" multiple required data-dropzone-input />
-        </div>
-        <p class="muted small-text" style="margin: 0;" data-dropzone-status hidden></p>
-        <div class="form-grid">
-          <label>
-            Category
-            <select name="category_name" data-dropzone-category>
-              {% for category_name in upload_categories %}
-              <option value="{{ category_name }}" {% if category_name == 'Custom Uploads' %}selected{% endif %}>{{ category_name }}</option>
-              {% endfor %}
-            </select>
-          </label>
-          <label>
-            Or new category
-            <input type="text" name="new_category_name" placeholder="e.g. Office Ambience" data-dropzone-new-category />
-          </label>
-        </div>
-        <div>
-          <button type="submit">Upload Sound</button>
-        </div>
-      </form>
-    </article>
   </div>
+
+  <div class="form-grid" style="align-items: end; grid-template-columns: minmax(0, 1fr) auto;">
+    <label>
+      Save current mix as a named preset
+      <input type="text" name="preset_name" form="sound-mix-form" placeholder="e.g. Rainy Afternoon" />
+    </label>
+    <button type="submit" form="sound-mix-form" formaction="/sounds/presets" class="secondary">Save Preset</button>
+  </div>
+
+  {% if sound_presets %}
+  <ul class="list-clean compact-list preset-list">
+    {% for preset in sound_presets %}
+    <li class="preset-row">
+      <div class="preset-copy">
+        <div class="preset-heading">
+          <strong>{% if preset.is_favorite %}★ {% endif %}{{ preset.name }}</strong>
+          {% if preset.is_active %}<span class="status-pill ok">Active</span>{% endif %}
+        </div>
+        <p class="muted">{{ preset.summary }}{% if preset.missing_layers %} · {{ preset.missing_layers }} missing{% endif %}</p>
+      </div>
+      <div class="button-row compact">
+        <form action="/sounds/presets/favorite" method="post">
+          <input type="hidden" name="preset_id" value="{{ preset.id }}" />
+          <button type="submit" class="secondary btn-sm" title="Pin to Home">{{ '★' if preset.is_favorite else '☆' }}</button>
+        </form>
+        <form action="/sounds/presets/apply" method="post">
+          <input type="hidden" name="preset_id" value="{{ preset.id }}" />
+          <button type="submit" class="secondary btn-sm">Use</button>
+        </form>
+        <form action="/sounds/presets/delete" method="post" data-confirm="Delete '{{ preset.name }}'?">
+          <input type="hidden" name="preset_id" value="{{ preset.id }}" />
+          <button type="submit" class="danger btn-sm">Delete</button>
+        </form>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
 </section>
 
 <form id="sound-mix-form" action="/sounds/mix" method="post" class="stack" data-mix-form>
   <section class="panel stack">
     <div class="section-heading">
       <div>
-        <p class="eyebrow">Sound Library</p>
-        <h2>Included &amp; uploaded channels</h2>
+        <h2>Sound library</h2>
+        <p class="muted small-text">Toggle sounds on to blend them together.</p>
       </div>
-      <div class="button-row compact">
-        <button type="button" class="secondary btn-sm" data-clear-layer-selection>Clear All</button>
-      </div>
+      <button type="button" class="secondary btn-sm" data-clear-layer-selection>Clear All</button>
     </div>
 
     {% if sounds %}
     <div class="studio-filter-bar" data-sound-filters>
-      <div class="filter-pills" role="group" aria-label="Filter sounds by category">
+      <div class="filter-pills" role="group" aria-label="Filter sounds">
         <button type="button" class="filter-pill active" data-filter-category="all">All ({{ sounds|length }})</button>
         <button type="button" class="filter-pill" data-filter-category="__selected__">Selected (<span data-selected-count>{{ selected_layer_count }}</span>)</button>
         {% for category_name, category_sounds in sound_categories %}
-        <button type="button" class="filter-pill" data-filter-category="{{ category_name }}">{{ category_name }} ({{ category_sounds|length }})</button>
+        <button type="button" class="filter-pill" data-filter-category="{{ category_name }}">{{ category_name }}</button>
         {% endfor %}
       </div>
       <div class="studio-search">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-        <input type="search" placeholder="Search sounds..." aria-label="Search sounds" data-sound-search />
+        <input type="search" placeholder="Search..." aria-label="Search sounds" data-sound-search />
       </div>
     </div>
 
@@ -252,13 +171,12 @@
         <header class="sound-category-header">
           <div>
             <p class="eyebrow">{{ category_name }}</p>
-            <h3>{{ category_sounds|length }} channel{% if category_sounds|length != 1 %}s{% endif %}</h3>
+            <h3>{{ category_sounds|length }} sound{% if category_sounds|length != 1 %}s{% endif %}</h3>
           </div>
         </header>
         <div class="sound-library-grid">
           {% for sound in category_sounds %}
           {% set in_mix = sound.id in mix_layer_map %}
-          {% set is_bundled = sound.filename in bundled_sound_filenames %}
           <article
             class="sound-layer-card{% if in_mix %} is-selected{% endif %}"
             data-layer-card
@@ -268,10 +186,9 @@
             <div class="sound-card-top">
               <div class="sound-layer-heading">
                 <strong>{{ sound.display_name }}</strong>
-                <span class="muted small-text">{{ 'Bundled' if is_bundled else 'Uploaded' }}</span>
               </div>
-              <label class="sound-toggle" title="Include {{ sound.display_name }} in mix">
-                <span class="sr-only">Include {{ sound.display_name }} in mix</span>
+              <label class="sound-toggle" title="Include {{ sound.display_name }}">
+                <span class="sr-only">Include {{ sound.display_name }}</span>
                 <input
                   type="checkbox"
                   name="selected_sound_ids"
@@ -287,7 +204,7 @@
             </audio>
 
             <label class="sound-layer-volume" for="layer-volume-{{ sound.id }}">
-              <span>Layer level</span>
+              <span>Blend level</span>
               <div class="sound-layer-volume-row">
                 <input
                   id="layer-volume-{{ sound.id }}"
@@ -303,11 +220,11 @@
             </label>
 
             <div class="sound-card-actions">
-              <button type="submit" class="secondary" form="sound-solo-{{ sound.id }}">Solo</button>
-              <button type="submit" class="danger" form="sound-delete-{{ sound.id }}">Delete</button>
+              <button type="submit" class="secondary" form="sound-solo-{{ sound.id }}">Play Only This</button>
+              <button type="submit" class="ghost btn-sm" form="sound-delete-{{ sound.id }}" title="Delete sound">Delete</button>
             </div>
             <details class="sound-rename-details">
-              <summary>Rename / move</summary>
+              <summary>Rename or move</summary>
               <div class="stack" style="gap: 0.45rem; margin-top: 0.5rem;">
                 <input type="text" name="display_name" form="sound-rename-{{ sound.id }}" value="{{ sound.display_name }}" required aria-label="Display name" />
                 <select name="category_name" form="sound-rename-{{ sound.id }}" aria-label="Category">
@@ -315,7 +232,7 @@
                   <option value="{{ cat }}" {% if cat == category_name %}selected{% endif %}>{{ cat }}</option>
                   {% endfor %}
                 </select>
-                <button type="submit" class="secondary btn-sm" form="sound-rename-{{ sound.id }}">Update</button>
+                <button type="submit" class="secondary btn-sm" form="sound-rename-{{ sound.id }}">Save</button>
               </div>
             </details>
           </article>
@@ -327,25 +244,95 @@
 
     <div class="empty-state" data-sound-no-results hidden>
       <h3>No matching sounds</h3>
-      <p class="muted">Try another search term or switch back to All categories.</p>
-    </div>
-
-    <div class="button-row">
-      <button type="submit">Save Current Mix</button>
+      <p class="muted">Try clearing your search or choosing "All".</p>
     </div>
     {% else %}
     <div class="empty-state">
-      <h3>No sounds available</h3>
-      <p class="muted">Upload an MP3, WAV, OGG, or FLAC loop above to start building your soundscape.</p>
+      <h3>No sounds yet</h3>
+      <p class="muted">Upload a sound file in "Add your own audio" below.</p>
     </div>
     {% endif %}
   </section>
 </form>
 
+<details class="panel collapsible-panel" {% if settings.noise_gen_enabled %}open{% endif %}>
+  <summary class="collapsible-summary">
+    <div>
+      <strong>Built-in background noise generator</strong>
+      <span class="muted small-text">Smooth, non-repeating speech-privacy, pink, brown, or white noise</span>
+    </div>
+    <span class="status-pill{% if settings.noise_gen_enabled %} ok{% else %} neutral{% endif %}">{{ 'On' if settings.noise_gen_enabled else 'Off' }}</span>
+  </summary>
+  <div class="collapsible-body">
+    <form action="/scenes/noise-generator" method="post" class="stack" style="gap: 0.75rem;">
+      <input type="hidden" name="redirect_to" value="/sounds" />
+      <label class="checkbox"><input type="checkbox" name="noise_gen_enabled" {% if settings.noise_gen_enabled %}checked{% endif %} /> Add procedural noise underneath my mix</label>
+      <div class="form-grid" style="align-items: end;">
+        <label>
+          Noise style
+          <select name="noise_gen_type" data-noise-type-select>
+            {% for n_key, n_label, n_desc in noise_types %}
+            <option value="{{ n_key }}" {% if settings.noise_gen_type == n_key %}selected{% endif %}>{{ n_label }} — {{ n_desc }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label>
+          Noise level (%)
+          <input type="range" min="0" max="100" name="noise_gen_volume_percent" value="{{ settings.noise_gen_volume_percent }}" data-noise-level-slider />
+        </label>
+      </div>
+      <div class="button-row compact">
+        <button type="submit" class="btn-sm">Save Noise</button>
+        <button type="button" class="secondary btn-sm" data-noise-preview-toggle>Audition Live</button>
+      </div>
+    </form>
+  </div>
+</details>
+
+<details class="panel collapsible-panel">
+  <summary class="collapsible-summary">
+    <div>
+      <strong>Add your own audio files</strong>
+      <span class="muted small-text">Drag &amp; drop WAV, MP3, OGG, or FLAC loops (up to 50 MB)</span>
+    </div>
+    <span class="status-pill neutral">Upload</span>
+  </summary>
+  <div class="collapsible-body">
+    <form action="/sounds/upload" method="post" enctype="multipart/form-data" class="stack" data-dropzone-form>
+      <div class="dropzone" data-dropzone>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="28" height="28" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        <div>
+          <strong>Drop audio files here or click to browse</strong>
+          <p class="muted small-text" style="margin: 0.15rem 0 0;">Supports multiple files at once</p>
+        </div>
+        <input type="file" name="sound_file" accept=".wav,.mp3,.ogg,.flac,audio/*" multiple required data-dropzone-input />
+      </div>
+      <p class="muted small-text" style="margin: 0;" data-dropzone-status hidden></p>
+      <div class="form-grid">
+        <label>
+          Group
+          <select name="category_name" data-dropzone-category>
+            {% for category_name in upload_categories %}
+            <option value="{{ category_name }}" {% if category_name == 'Custom Uploads' %}selected{% endif %}>{{ category_name }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label>
+          Or new group name
+          <input type="text" name="new_category_name" placeholder="e.g. Office Ambience" data-dropzone-new-category />
+        </label>
+      </div>
+      <div>
+        <button type="submit">Upload</button>
+      </div>
+    </form>
+  </div>
+</details>
+
 <div class="sticky-mix-bar" data-sticky-mix-bar aria-live="polite">
   <div class="sticky-mix-bar-info">
     <span class="sticky-mix-bar-dot" aria-hidden="true"></span>
-    <span>Unsaved mix · <span data-sticky-layer-count>{{ selected_layer_count }}</span> layer(s)</span>
+    <span>Unsaved changes · <span data-sticky-layer-count>{{ selected_layer_count }}</span> sound(s)</span>
   </div>
   <div class="button-row compact">
     <button type="button" class="secondary btn-sm" data-builder-preview-button>Preview</button>
@@ -365,7 +352,7 @@
   action="/sounds/delete"
   method="post"
   class="visually-hidden-form"
-  data-confirm="{% if sound.filename in bundled_sound_filenames %}'{{ sound.display_name }}' is a bundled sample (it will reappear after restart). Delete for now?{% else %}Permanently delete '{{ sound.display_name }}'?{% endif %}"
+  data-confirm="{% if sound.filename in bundled_sound_filenames %}'{{ sound.display_name }}' is a built-in sound (it returns after restart). Hide it for now?{% else %}Permanently delete '{{ sound.display_name }}'?{% endif %}"
 >
   <input type="hidden" name="sound_id" value="{{ sound.id }}" />
 </form>

@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Welcome | SoundMask</title>
+    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', path='/favicon.svg') }}" />
+    <meta name="theme-color" content="#080c13" />
+    <link rel="stylesheet" href="{{ url_for('static', path='/style.css') }}" />
+    <script defer src="{{ url_for('static', path='/app.js') }}"></script>
+  </head>
+  <body class="wizard-page">
+    <div class="wizard-shell" data-wizard>
+      <header class="wizard-top">
+        <div class="wizard-brand-mini">{% include '_logo.html' %}</div>
+        <form action="/welcome/skip" method="post">
+          <button type="submit" class="ghost btn-sm">Skip setup</button>
+        </form>
+      </header>
+
+      <div class="wizard-progress" aria-label="Setup progress">
+        <div class="wizard-progress-track">
+          <div class="wizard-progress-fill" data-wizard-progress style="width: 16.6%;"></div>
+        </div>
+        <div class="wizard-dots" aria-hidden="true">
+          {% for i in range(6) %}
+          <span class="wizard-dot{% if i == 0 %} is-active{% endif %}" data-wizard-dot="{{ i }}"></span>
+          {% endfor %}
+        </div>
+      </div>
+
+      <form action="/welcome/complete" method="post" class="wizard-card" data-wizard-form>
+        <!-- Step 1: Welcome -->
+        <section class="wizard-step is-active" data-wizard-step="0">
+          <div class="wizard-hero-orb">
+            <div class="wizard-hero-logo">{% include '_logo.html' %}</div>
+          </div>
+          <p class="eyebrow">First-Run Setup · ~2 Minutes</p>
+          <h1>Let's make SoundMask yours.</h1>
+          <p class="wizard-lead">A few quick, friendly choices will tune your sound, schedule, and glow so everything runs quietly on autopilot.</p>
+          <div class="wizard-promise-row">
+            <span class="info-pill">No microphones</span>
+            <span class="info-pill">100% local &amp; private</span>
+            <span class="info-pill">Change anything later</span>
+          </div>
+          <div class="wizard-nav">
+            <span></span>
+            <button type="button" class="btn-play wizard-cta" data-wizard-next>Get Started &rarr;</button>
+          </div>
+        </section>
+
+        <!-- Step 2: Your Space & Hours -->
+        <section class="wizard-step" data-wizard-step="1" hidden>
+          <p class="eyebrow">Step 1 of 4 · Your Space</p>
+          <h2>Where will SoundMask live?</h2>
+          <p class="wizard-lead">We'll pick a comfortable tone and target loudness automatically.</p>
+
+          <div class="wizard-choice-grid">
+            {% for key, space in space_presets.items() %}
+            <label class="wizard-choice">
+              <input type="radio" name="space_type" value="{{ key }}" {% if key == 'counseling' %}checked{% endif %} data-summary-space="{{ space.label }}" />
+              <span class="wizard-choice-body">
+                <strong>{{ space.label }}</strong>
+                <span>{{ space.subtitle }}</span>
+              </span>
+              <span class="wizard-check" aria-hidden="true">✓</span>
+            </label>
+            {% endfor %}
+          </div>
+
+          <div class="wizard-inline-fields">
+            <label>
+              Time zone
+              <input type="text" name="timezone_name" value="{{ '' if settings.timezone_name == 'system' else settings.timezone_name }}" placeholder="Auto-detected" data-wizard-tz />
+            </label>
+            <label>
+              Active from
+              <input type="time" name="active_hours_start" value="{{ settings.active_hours_start or '07:00' }}" />
+            </label>
+            <label>
+              Until
+              <input type="time" name="active_hours_end" value="{{ settings.active_hours_end or '21:00' }}" />
+            </label>
+          </div>
+
+          <div class="wizard-nav">
+            <button type="button" class="secondary" data-wizard-prev>&larr; Back</button>
+            <button type="button" data-wizard-next>Next: Sound &rarr;</button>
+          </div>
+        </section>
+
+        <!-- Step 3: Pick Your Sound -->
+        <section class="wizard-step" data-wizard-step="2" hidden>
+          <p class="eyebrow">Step 2 of 4 · Your Sound</p>
+          <h2>Pick a calming backdrop.</h2>
+          <p class="wizard-lead">Tap <strong>Listen</strong> on any card to hear it softly right now.</p>
+
+          <div class="wizard-choice-grid">
+            {% for mood in sound_moods %}
+            <div class="wizard-mood-wrap" style="--mood-accent: {{ mood.accent }};">
+              <label class="wizard-choice">
+                <input type="radio" name="sound_mood" value="{{ mood.id }}" {% if loop.first %}checked{% endif %} data-summary-sound="{{ mood.title }}" />
+                <span class="wizard-choice-body">
+                  <span class="wizard-mood-head">
+                    <strong>{{ mood.title }}</strong>
+                    <span class="status-pill neutral">{{ mood.badge }}</span>
+                  </span>
+                  <span>{{ mood.subtitle }}</span>
+                </span>
+                <span class="wizard-check" aria-hidden="true">✓</span>
+              </label>
+              <button
+                type="button"
+                class="wizard-preview-btn"
+                data-wizard-sound-preview="{{ mood.id }}"
+                data-noise-only="{{ 'true' if not mood.preferred_names else 'false' }}"
+                data-noise-type="{{ mood.noise_type }}"
+                data-preview-urls="{% for s_name, s_vol in mood.preferred_names %}{% if s_name in sound_preview_ids %}/sounds/{{ sound_preview_ids[s_name] }}/preview:{{ s_vol }}{% if not loop.last %},{% endif %}{% endif %}{% endfor %}"
+              >
+                <span class="mini-wave" aria-hidden="true"><i></i><i></i><i></i></span>
+                <span data-preview-label>Listen</span>
+              </button>
+            </div>
+            {% endfor %}
+          </div>
+
+          <div class="wizard-volume-bar">
+            <label for="wizard-volume" class="wizard-volume-label">
+              <span>Starting volume</span>
+              <output for="wizard-volume" data-wizard-vol-out>60%</output>
+            </label>
+            <input id="wizard-volume" type="range" min="10" max="100" value="60" name="volume_percent" data-wizard-vol />
+          </div>
+
+          <div class="wizard-nav">
+            <button type="button" class="secondary" data-wizard-prev>&larr; Back</button>
+            <button type="button" data-wizard-next>Next: Schedule &rarr;</button>
+          </div>
+        </section>
+
+        <!-- Step 4: How Should It Start? -->
+        <section class="wizard-step" data-wizard-step="3" hidden>
+          <p class="eyebrow">Step 3 of 4 · Automatic Timing</p>
+          <h2>How should SoundMask know when to turn on?</h2>
+          <p class="wizard-lead">Start with test mode if you'd like to explore first—connecting a calendar takes a minute anytime.</p>
+
+          <div class="wizard-choice-grid wizard-choice-3">
+            <label class="wizard-choice">
+              <input type="radio" name="trigger_choice" value="fake" checked data-wizard-trigger data-summary-trigger="Test Mode (try first)" />
+              <span class="wizard-choice-body">
+                <strong>Try It First</strong>
+                <span>Manual &amp; pretend sessions—no calendar needed yet</span>
+              </span>
+              <span class="wizard-check" aria-hidden="true">✓</span>
+            </label>
+            <label class="wizard-choice">
+              <input type="radio" name="trigger_choice" value="ics" data-wizard-trigger data-summary-trigger="Calendar link (.ics)" />
+              <span class="wizard-choice-body">
+                <strong>Calendar Link (<code>.ics</code>)</strong>
+                <span>Works with Apple, Outlook, SimplePractice &amp; Google</span>
+              </span>
+              <span class="wizard-check" aria-hidden="true">✓</span>
+            </label>
+            <label class="wizard-choice">
+              <input type="radio" name="trigger_choice" value="google" data-wizard-trigger data-summary-trigger="Google Calendar" />
+              <span class="wizard-choice-body">
+                <strong>Google Calendar</strong>
+                <span>We'll take you right to the sign-in button after setup</span>
+              </span>
+              <span class="wizard-check" aria-hidden="true">✓</span>
+            </label>
+          </div>
+
+          <div class="wizard-ics-box" data-wizard-ics-box hidden>
+            <label>
+              Paste your <code>.ics</code> or <code>webcal://</code> calendar link (optional)
+              <input type="text" name="ics_url" placeholder="https://example.com/calendar.ics" />
+            </label>
+          </div>
+
+          <div class="wizard-sub-group">
+            <span class="eyebrow">Gentle Padding Around Sessions</span>
+            <div class="wizard-pill-row">
+              <label class="wizard-pill"><input type="radio" name="buffer_preset" value="none" /><span>Exact times</span></label>
+              <label class="wizard-pill"><input type="radio" name="buffer_preset" value="recommended" checked /><span>2 min early, 3 min after (recommended)</span></label>
+              <label class="wizard-pill"><input type="radio" name="buffer_preset" value="extra" /><span>5 min before &amp; after</span></label>
+            </div>
+          </div>
+
+          <div class="wizard-nav">
+            <button type="button" class="secondary" data-wizard-prev>&larr; Back</button>
+            <button type="button" data-wizard-next>Next: Lights &rarr;</button>
+          </div>
+        </section>
+
+        <!-- Step 5: Lights & Finishing Touches -->
+        <section class="wizard-step" data-wizard-step="4" hidden>
+          <p class="eyebrow">Step 4 of 4 · Lights &amp; Little Touches</p>
+          <h2>Do you have the glowing logo?</h2>
+          <p class="wizard-lead">Skip this if you're using audio only—you can turn lights on anytime later.</p>
+
+          <div class="wizard-lights-layout">
+            <div class="faceplate-unit wizard-mini-fp" data-wizard-fp data-effect="solid" style="--fp-color: #2D9BF0; --fp-brightness: 0.85;">
+              <div class="faceplate-aura" aria-hidden="true"></div>
+              <div class="faceplate-logo">{% include '_logo.html' %}</div>
+              <div class="faceplate-bottom" aria-hidden="true">
+                <div class="fp-grille"></div>
+                <div class="fp-controls"><div class="fp-btn"></div><div class="fp-knob"></div></div>
+                <div class="fp-grille"></div>
+              </div>
+            </div>
+
+            <div class="stack">
+              <label class="checkbox wizard-big-toggle">
+                <input type="checkbox" name="lights_enabled" data-wizard-lights-toggle />
+                <span>Turn on session lighting</span>
+              </label>
+              <label class="checkbox">
+                <input type="checkbox" name="lights_v4_matrix" checked />
+                <span>Use the v4 enclosure preset (109 LEDs)</span>
+              </label>
+
+              <div class="wizard-swatches">
+                {% for theme in led_themes %}
+                <label class="wizard-swatch">
+                  <input
+                    type="radio"
+                    name="led_theme_choice"
+                    value="{{ theme.id }}"
+                    data-color="{{ theme.color }}"
+                    data-effect="{{ theme.effect }}"
+                    data-label="{{ theme.label }}"
+                    {% if loop.first %}checked{% endif %}
+                  />
+                  <span class="swatch-dot" style="background: {{ theme.color }};"></span>
+                  <span>{{ theme.label }}</span>
+                </label>
+                {% endfor %}
+              </div>
+              <input type="hidden" name="led_theme_color" value="#2D9BF0" data-wizard-led-color />
+              <input type="hidden" name="led_theme_effect" value="solid" data-wizard-led-effect />
+
+              <div class="wizard-chime-row">
+                <label class="checkbox">
+                  <input type="checkbox" name="end_cue_enabled" />
+                  <span>Gentle 5-min wrap-up glow &amp; soft chime</span>
+                </label>
+                <button type="button" class="ghost btn-sm" data-wizard-chime-preview>Hear chime</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="wizard-nav">
+            <button type="button" class="secondary" data-wizard-prev>&larr; Back</button>
+            <button type="button" data-wizard-next>Finish Review &rarr;</button>
+          </div>
+        </section>
+
+        <!-- Step 6: All Ready -->
+        <section class="wizard-step" data-wizard-step="5" hidden>
+          <div class="wizard-done-ring" aria-hidden="true">
+            <svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="23" /><path d="M16 27l7 7 14-16" /></svg>
+          </div>
+          <p class="eyebrow">All Set</p>
+          <h2>Your SoundMask is ready.</h2>
+          <p class="wizard-lead">Here's what we'll set up for you. Every choice stays editable in one click.</p>
+
+          <div class="wizard-summary-grid">
+            <div class="metric-card"><span>Space</span><strong data-summary-out="space">Counseling / Therapy Office</strong></div>
+            <div class="metric-card"><span>Sound</span><strong data-summary-out="sound">Gentle Rain</strong></div>
+            <div class="metric-card"><span>Volume</span><strong data-summary-out="volume">60%</strong></div>
+            <div class="metric-card"><span>Schedule</span><strong data-summary-out="trigger">Test Mode (try first)</strong></div>
+          </div>
+
+          <div class="wizard-nav">
+            <button type="button" class="secondary" data-wizard-prev>&larr; Back</button>
+            <button type="submit" class="btn-play wizard-cta">Open My SoundMask &rarr;</button>
+          </div>
+        </section>
+      </form>
+    </div>
+  </body>
+</html>

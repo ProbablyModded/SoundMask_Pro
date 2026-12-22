@@ -111,13 +111,15 @@
     </div>
   </section>
 
-  <section class="panel stack">
-    <div class="section-heading">
+  <details class="panel collapsible-panel" {% if light_status.last_error %}open{% endif %}>
+    <summary class="collapsible-summary">
       <div>
-        <p class="eyebrow">Hardware</p>
-        <h2>Controller connection</h2>
+        <strong>Hardware connection</strong>
+        <span class="muted small-text">USB port, LED count, brightness &amp; animation speed</span>
       </div>
-    </div>
+      <span class="status-pill{% if light_status.resolved_port %} ok{% else %} neutral{% endif %}">{{ light_status.resolved_port or 'Auto' }}</span>
+    </summary>
+    <div class="collapsible-body stack">
     <div class="form-grid">
       <label>
         USB serial port
@@ -173,19 +175,19 @@
     <div class="button-row">
       <button type="submit">Save Connection Settings</button>
     </div>
-  </section>
+    </div>
+  </details>
 </form>
 
-<section class="panel stack">
-  <div class="section-heading">
+<details class="panel collapsible-panel" {% if firmware_status.last_error %}open{% endif %}>
+  <summary class="collapsible-summary">
     <div>
-      <p class="eyebrow">Firmware</p>
-      <h2>ESP32-C3 flashing</h2>
+      <strong>ESP32-C3 firmware update</strong>
+      <span class="muted small-text">Flash the light controller chip directly over USB</span>
     </div>
-    <span class="status-pill{% if firmware_status.cli_available %} ok{% else %} warning{% endif %}">
-      {{ 'arduino-cli ready' if firmware_status.cli_available else 'arduino-cli missing' }}
-    </span>
-  </div>
+    <span class="status-pill{% if firmware_status.cli_available %} ok{% else %} neutral{% endif %}">{{ 'Ready' if firmware_status.cli_available else 'Optional' }}</span>
+  </summary>
+  <div class="collapsible-body stack">
   <div class="status-stack">
     <div class="status-row">
       <span>Flashing tool</span>
@@ -235,5 +237,6 @@
     <pre class="firmware-log-output">{{ firmware_status.last_log }}</pre>
   </div>
   {% endif %}
-</section>
+  </div>
+</details>
 {% endblock %}

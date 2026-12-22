@@ -59,6 +59,7 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "manual_play_duration_minutes": 60,
     "debug_store_event_summaries": False,
     "auto_update_check_enabled": True,
+    "onboarding_completed": False,
     # Feature #1: Schedule-linked sound & light scenes
     "schedule_scenes_enabled": False,
     # Feature #3: Procedural speech-privacy masking noise generator

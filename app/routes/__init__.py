@@ -8,6 +8,7 @@ from app.routes.settings import router as settings_router
 from app.routes.sounds import router as sounds_router
 from app.routes.studio_tools import router as studio_tools_router
 from app.routes.updates import router as updates_router
+from app.routes.welcome import router as welcome_router
 
 __all__ = [
     "api_router",
@@ -20,4 +21,5 @@ __all__ = [
     "sounds_router",
     "studio_tools_router",
     "updates_router",
+    "welcome_router",
 ]
