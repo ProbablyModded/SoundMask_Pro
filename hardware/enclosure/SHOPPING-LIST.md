@@ -20,7 +20,7 @@
 | Qty | Item | Link / Spec | Est. Cost | Notes |
 |---|---|---|---|---|
 | 1 | **Speakers (to cannibalize)** | [amazon.com/dp/B073WY1LX8](https://www.amazon.com/dp/B073WY1LX8) | ~$14–$20 | Drivers + amp board extracted for the v4 twin driver bays |
-| 1 | **Raspberry Pi 3B or newer** | Pi 3B / 3B+ / 4 / 5 | ~$35–$55 | Pi Zero 2 W (~$15) also works if paired with a USB audio DAC |
+| 1 | **Raspberry Pi 3B or newer** | Pi 3B / 3B+ / 4 / 5 | ~$35–$55 | **Pi 5 & Pi Zero 2 W lack a 3.5 mm jack** — add a USB audio DAC |
 | 1 | **MicroSD card** *(needed)* | **16–32 GB, Class 10 / A1** (supply your own) | ~$6–$10 | Required for Raspberry Pi OS Lite (64-bit) |
 | 1 | **Small USB charger** | 5 V (2.5 A+ Pi 3B, 3 A+ Pi 4, 5 A Pi 5) | ~$8–$15 | Sized to fit the `84 × 70 × 32 mm` power bay with receptacle |
 | 1 | **Power cord / AC receptacle** | [amazon.com/dp/B075RH52LW](https://www.amazon.com/dp/B075RH52LW) | ~$8–$12 | Confirm connector body & strain relief clearances in base |
@@ -34,7 +34,7 @@
 |---|---|---|---|---|
 | 1 | **ESP32-C3 SuperMini** | [amazon.com/dp/B0FB39SRR6](https://www.amazon.com/dp/B0FB39SRR6) | ~$6–$12 | USB serial light controller (`GPIO8` data, `115200` baud) |
 | 1 | **SN74AHCT125N level shifter** | [amazon.com/dp/B0HFCFVQRD](https://www.amazon.com/dp/B0HFCFVQRD) | ~$5–$10 | DIP-14 3.3 V → 5 V logic buffer *(strongly recommended for flicker-free WS2812B)* |
-| 1 | **109-LED WS2812B 7-ring matrix** | `132.08 mm` OD, 5 V, 4× M3 ears on `102 mm` sq | ~$15–$25 | Set **109 LEDs · 115200 baud** in Session Lights |
+| 1 | **109-LED WS2812B 7-ring matrix** | e.g., **Treedix** 7-ring concentric matrix (`132 × 132 mm`, 5 V, 4× M3 ears on `102 mm` sq) | ~$15–$25 | Set **109 LEDs · 115200 baud** in Session Lights |
 | 1 | **Breadboard & jumper wires** | [amazon.com/dp/B09YXQJMTG](https://www.amazon.com/dp/B09YXQJMTG) | ~$6–$10 | SYB-170 mini breadboard + multicolored jumpers (no printed mount in v4 STL) |
 | 1 | **330 Ω resistor** *(pack)* | [amazon.com/dp/B0HMVPV892](https://www.amazon.com/dp/B0HMVPV892) | ~$5–$8 | 1/4 W axial placed in series right at the first LED `DIN` pad |
 | 1 | **0.1 µF ceramic cap (`104`)** | Bypass capacitor | ~$3–$6 | Across `SN74AHCT125N` pin 14 (`+5 V`) and pin 7 (`GND`) |
@@ -64,6 +64,6 @@
 
 ## Optional Upgrades
 
-- **USB audio adapter / DAC** (~$8–$12) — removes hiss from the Pi 3B's built-in 3.5 mm jack (and required on Pi Zero 2 W).
+- **USB audio adapter / DAC** (~$8–$12, e.g., *UGREEN* or *Sabrent USB to 3.5 mm*) — removes hiss from the Pi 3B's built-in 3.5 mm jack, and **required** on Pi 5 / Pi Zero 2 W.
 - **14-pin DIP socket** (~$2–$5) — if soldering the `SN74AHCT125N` onto perfboard instead of the breadboard.
 - **Closed-cell foam / gasket tape** (~$5–$8) — seal driver flanges and well rims cleanly against the cover.
