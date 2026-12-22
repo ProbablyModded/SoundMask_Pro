@@ -3,10 +3,13 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import os
 import shutil
 import subprocess
 from pathlib import Path
+from threading import RLock
 from typing import Any, Mapping
+from uuid import uuid4
 
 from app.audio_profiles import (
     DEFAULT_SOUND_PROFILE_ID,
@@ -16,8 +19,8 @@ from app.audio_profiles import (
 )
 from app.models import ResolvedSoundMixLayer
 
-MIX_RENDER_SECONDS = 600
-PREVIEW_RENDER_SECONDS = 45
+MIX_RENDER_SECONDS = max(20, int(os.getenv("SOUNDMASK_MIX_SECONDS", "90")))
+PREVIEW_RENDER_SECONDS = 30
 NORMALIZED_TARGET_LUFS = -18.0
 
 
@@ -30,6 +33,7 @@ class SoundMixManager:
         self.mix_dir = mix_dir
         self.mix_dir.mkdir(parents=True, exist_ok=True)
         self.audio_profile_store = audio_profile_store or AudioProfileStore()
+        self._render_lock = RLock()
 
     def diagnostics(self) -> dict[str, object]:
         ffmpeg_path = shutil.which("ffmpeg")
@@ -129,58 +133,79 @@ class SoundMixManager:
             f"{self._mix_fingerprint(layers, effective_profile, purpose=purpose, duration_seconds=duration_seconds)}"
             f"{output_suffix}"
         )
-        if output_path.exists():
+        with self._render_lock:
+            if output_path.exists():
+                return output_path
+
+            temp_path = output_path.with_name(
+                f".{output_path.stem}.{uuid4().hex[:8]}.tmp{output_suffix}"
+            )
+            command: list[str] = [
+                str(ffmpeg_path),
+                "-hide_banner",
+                "-loglevel",
+                "error",
+                "-y",
+            ]
+            for layer in layers:
+                command.extend(["-stream_loop", "-1", "-i", str(layer.sound.path)])
+
+            filter_parts = [
+                (
+                    f"[{index}:a]loudnorm=I={NORMALIZED_TARGET_LUFS:.1f}:LRA=11:TP=-1.5,"
+                    f"volume={max(0, min(layer.volume_percent, 100)) / 100:.4f}"
+                    f"[a{index}]"
+                )
+                for index, layer in enumerate(layers)
+            ]
+            mixed_inputs = "".join(f"[a{index}]" for index in range(len(layers)))
+            post_mix_filters = self._post_mix_filters(layers, effective_profile)
+            filter_parts.append(
+                (
+                    f"{mixed_inputs}amix=inputs={len(layers)}:"
+                    f"normalize=0:duration=longest,{','.join(post_mix_filters)}[out]"
+                )
+            )
+            command.extend(
+                [
+                    "-filter_complex",
+                    ";".join(filter_parts),
+                    "-map",
+                    "[out]",
+                    "-t",
+                    str(duration_seconds),
+                    "-ar",
+                    "44100",
+                    "-ac",
+                    "2",
+                    "-c:a",
+                    codec,
+                    str(temp_path),
+                ]
+            )
+            try:
+                subprocess.run(command, check=True)
+                temp_path.replace(output_path)
+            except subprocess.CalledProcessError as exc:
+                temp_path.unlink(missing_ok=True)
+                raise RuntimeError("ffmpeg could not build the layered mix.") from exc
+            except OSError as exc:
+                temp_path.unlink(missing_ok=True)
+                raise RuntimeError("Could not save the rendered layered mix.") from exc
+            self._prune_old_mixes(keep=output_path)
             return output_path
 
-        command: list[str] = [
-            str(ffmpeg_path),
-            "-hide_banner",
-            "-loglevel",
-            "error",
-            "-y",
+    def _prune_old_mixes(self, *, keep: Path, max_files: int = 24) -> None:
+        cached = [
+            path
+            for path in self.mix_dir.glob("mix-*")
+            if path.is_file() and path != keep and not path.name.startswith(".")
         ]
-        for layer in layers:
-            command.extend(["-stream_loop", "-1", "-i", str(layer.sound.path)])
-
-        filter_parts = [
-            (
-                f"[{index}:a]loudnorm=I={NORMALIZED_TARGET_LUFS:.1f}:LRA=11:TP=-1.5,"
-                f"volume={max(0, min(layer.volume_percent, 100)) / 100:.4f}"
-                f"[a{index}]"
-            )
-            for index, layer in enumerate(layers)
-        ]
-        mixed_inputs = "".join(f"[a{index}]" for index in range(len(layers)))
-        post_mix_filters = self._post_mix_filters(layers, effective_profile)
-        filter_parts.append(
-            (
-                f"{mixed_inputs}amix=inputs={len(layers)}:"
-                f"normalize=0:duration=longest,{','.join(post_mix_filters)}[out]"
-            )
-        )
-        command.extend(
-            [
-                "-filter_complex",
-                ";".join(filter_parts),
-                "-map",
-                "[out]",
-                "-t",
-                str(duration_seconds),
-                "-ar",
-                "44100",
-                "-ac",
-                "2",
-                "-c:a",
-                codec,
-                str(output_path),
-            ]
-        )
-        try:
-            subprocess.run(command, check=True)
-        except subprocess.CalledProcessError as exc:
-            output_path.unlink(missing_ok=True)
-            raise RuntimeError("ffmpeg could not build the layered mix.") from exc
-        return output_path
+        if len(cached) < max_files:
+            return
+        cached.sort(key=lambda path: path.stat().st_mtime)
+        for stale in cached[: len(cached) - max_files + 1]:
+            stale.unlink(missing_ok=True)
 
     def _mix_fingerprint(
         self,

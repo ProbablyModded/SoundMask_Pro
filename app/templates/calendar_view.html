@@ -4,24 +4,32 @@
 <section class="panel stack">
   <div class="section-heading">
     <div>
-      <p class="eyebrow">Calendar</p>
+      <p class="eyebrow">Schedule</p>
       <h1>Synced appointment view</h1>
-      <p class="muted">Week of {{ calendar_view.week_start_label }} to {{ calendar_view.week_end_label }}</p>
+      <p class="muted">Week of {{ calendar_view.week_start_label }} – {{ calendar_view.week_end_label }}. Mirrors original appointment times; playback adds your configured buffers.</p>
     </div>
-    <p class="muted">This view mirrors your appointments at their original scheduled times. Playback still honors your start and end buffers behind the scenes.</p>
+    <span class="status-pill{% if status.last_sync_ok %} ok{% else %} neutral{% endif %}">
+      {{ status.last_sync_message }}
+    </span>
   </div>
-  <div class="button-row">
-    <a class="button-link secondary" href="/calendar-view?week_offset={{ week_offset - 1 }}">&lt; Previous Week</a>
-    {% if week_offset != 0 %}
-    <a class="button-link secondary" href="/calendar-view">This Week</a>
-    {% endif %}
-    <a class="button-link secondary" href="/calendar-view?week_offset={{ week_offset + 1 }}">Next Week &gt;</a>
-    <a class="button-link" href="/calendar">Open Calendar Settings</a>
-    <form action="/calendar/sync-test" method="post">
-      <button type="submit">Refresh Sync</button>
-    </form>
+  <div class="button-row" style="justify-content: space-between;">
+    <div class="button-row compact">
+      <a class="button-link secondary btn-sm" href="/calendar-view?week_offset={{ week_offset - 1 }}">&larr; Previous</a>
+      {% if week_offset != 0 %}
+      <a class="button-link secondary btn-sm" href="/calendar-view">This Week</a>
+      {% endif %}
+      <a class="button-link secondary btn-sm" href="/calendar-view?week_offset={{ week_offset + 1 }}">Next &rarr;</a>
+    </div>
+    <div class="button-row compact">
+      <a class="button-link secondary btn-sm" href="/calendar">Sync Settings</a>
+      <form action="/calendar/sync-test" method="post">
+        <button type="submit" class="btn-sm">Refresh Sync</button>
+      </form>
+    </div>
   </div>
-  <p class="muted">Last sync status: {{ status.last_sync_message }}{% if status.last_sync_at %} at {{ status.last_sync_at|datetime_label }}{% endif %}</p>
+  {% if status.last_sync_at %}
+  <p class="muted small-text mono" style="margin: 0;">Last sync: {{ status.last_sync_at|datetime_label }}</p>
+  {% endif %}
 </section>
 
 {% if calendar_fetch_error %}
@@ -35,7 +43,7 @@
 
 <section
   class="panel calendar-surface"
-  style="--calendar-grid-height: {{ calendar_view.grid_height }}px; --calendar-day-columns: repeat({{ calendar_view.days|length }}, minmax(150px, 1fr)); --calendar-grid-min-width: calc(68px + ({{ calendar_view.days|length }} * 150px));"
+  style="--calendar-grid-height: {{ calendar_view.grid_height }}px; --calendar-day-columns: repeat({{ calendar_view.days|length }}, minmax(145px, 1fr)); --calendar-grid-min-width: calc(68px + ({{ calendar_view.days|length }} * 145px));"
 >
   <div class="calendar-scroll-shell">
     <div class="calendar-grid-inner">
@@ -73,7 +81,11 @@
             </div>
             {% endif %}
             {% for event in day.events %}
-            <div class="calendar-event {{ event.status }} {% if event.active %}active{% endif %} {% if event.compact %}compact{% endif %}" style="top: {{ event.top_px }}px; height: {{ event.height_px }}px; left: calc({{ event.left_percent }}% + 4px); width: calc({{ event.width_percent }}% - 8px);">
+            <div
+              class="calendar-event {{ event.status }} {% if event.active %}active{% endif %} {% if event.compact %}compact{% endif %}"
+              style="top: {{ event.top_px }}px; height: {{ event.height_px }}px; left: calc({{ event.left_percent }}% + 4px); width: calc({{ event.width_percent }}% - 8px);"
+              title="{{ event.title_label }} ({{ event.time_label }})"
+            >
               <strong>{{ event.title_label }}</strong>
               <span>{{ event.time_label }}</span>
             </div>
@@ -89,8 +101,8 @@
 {% if not calendar_view.has_blocks %}
 <section class="panel">
   <div class="empty-state">
-    <h3>No synced appointments</h3>
-    <p class="muted">SoundMask has not synced any upcoming appointments for this view yet.</p>
+    <h3>No synced appointments for this week</h3>
+    <p class="muted">Adjust your calendar source, selected calendars, or visible hours in <a class="text-link" href="/calendar">Calendar Sync</a>.</p>
   </div>
 </section>
 {% endif %}

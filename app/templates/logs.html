@@ -1,16 +1,6 @@
 {% extends 'base.html' %}
 {% block title %}Logs | SoundMask{% endblock %}
 {% block content %}
-<section class="panel stack">
-  <div class="section-heading">
-    <div>
-      <p class="eyebrow">Logs</p>
-      <h1>Historical and live diagnostics</h1>
-    </div>
-    <p class="muted">Review application activity, service output, and update tasks without leaving the appliance UI.</p>
-  </div>
-</section>
-
 <section
   class="panel stack"
   data-log-viewer
@@ -18,6 +8,15 @@
   data-lines="{{ log_payload.line_count }}"
   data-endpoint="/logs/content"
 >
+  <div class="section-heading">
+    <div>
+      <p class="eyebrow">Diagnostics</p>
+      <h1>Live appliance logs</h1>
+      <p class="muted" data-log-description>{{ log_payload.description }}</p>
+    </div>
+    <span class="status-pill neutral mono" data-log-label>{{ log_payload.label }}</span>
+  </div>
+
   <div class="log-toolbar">
     <label>
       Log source
@@ -28,42 +27,33 @@
       </select>
     </label>
     <label>
-      Lines
+      Tail lines
       <select data-log-lines>
         {% for option in [100, 250, 500, 1000] %}
         <option value="{{ option }}" {% if option == log_payload.line_count %}selected{% endif %}>{{ option }}</option>
         {% endfor %}
       </select>
     </label>
-    <label class="checkbox">
+    <label class="checkbox" style="min-height: 42px;">
       <input type="checkbox" data-log-auto checked />
-      Auto-refresh
+      Auto-refresh (3s)
     </label>
-    <button type="button" class="secondary" data-log-refresh>Refresh Now</button>
+    <button type="button" class="secondary" data-log-refresh>Refresh</button>
   </div>
 
-  <div class="status-stack">
-    <div class="status-row">
-      <span>Selected source</span>
-      <strong data-log-label>{{ log_payload.label }}</strong>
+  <div class="metric-grid" style="grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));">
+    <div class="metric-card">
+      <span>File Path</span>
+      <strong class="mono small-text" data-log-path>{{ log_payload.path }}</strong>
     </div>
-    <div class="status-row">
-      <span>Path</span>
-      <strong data-log-path>{{ log_payload.path }}</strong>
+    <div class="metric-card">
+      <span>Last Changed</span>
+      <strong class="small-text" data-log-modified>{{ log_payload.modified_at or 'Not available yet' }}</strong>
     </div>
-    <div class="status-row">
-      <span>Last file change</span>
-      <strong data-log-modified>{{ log_payload.modified_at or 'Not available yet' }}</strong>
+    <div class="metric-card">
+      <span>Last Refresh</span>
+      <strong class="small-text" data-log-updated>{{ log_payload.updated_at }}</strong>
     </div>
-    <div class="status-row">
-      <span>Last refresh</span>
-      <strong data-log-updated>{{ log_payload.updated_at }}</strong>
-    </div>
-  </div>
-
-  <div class="note-card">
-    <strong data-log-description>{{ log_payload.description }}</strong>
-    <p class="muted">The viewer tails the most recent lines and refreshes every few seconds when auto-refresh is enabled.</p>
   </div>
 
   <pre class="log-viewer" data-log-content>{{ log_payload.content }}</pre>

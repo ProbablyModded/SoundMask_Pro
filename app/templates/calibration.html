@@ -1,0 +1,93 @@
+{% extends 'base.html' %}
+{% block title %}Acoustic Calibration | SoundMask{% endblock %}
+{% block content %}
+<section class="panel stack">
+  <div class="section-heading">
+    <div>
+      <p class="eyebrow">Acoustic Calibration</p>
+      <h1>Room SPL estimator wizard</h1>
+      <p class="muted">Zero microphones, zero recording. Play a calibrated pink-noise reference tone, measure from the hallway or seating area with your phone SPL app, and log the reading for consistent speech privacy.</p>
+    </div>
+    {% if evaluation %}
+    <span class="status-pill {{ evaluation.state }}">{{ evaluation.verdict }}</span>
+    {% endif %}
+  </div>
+</section>
+
+{% if calibration_message %}
+<section class="banner info-banner">
+  <div>
+    <strong>Calibration updated</strong>
+    <p class="muted">{{ calibration_message }}</p>
+  </div>
+</section>
+{% endif %}
+
+{% if evaluation %}
+<section class="banner {{ 'info-banner' if evaluation.state == 'ok' else 'warning-banner' }}">
+  <div>
+    <strong>{{ evaluation.verdict }} ({{ settings.calibration_last_dba }} dBA measured)</strong>
+    <p class="muted">{{ evaluation.guidance }}{% if settings.calibration_last_at %} · Logged {{ settings.calibration_last_at }}{% endif %}</p>
+  </div>
+</section>
+{% endif %}
+
+<section class="grid-two">
+  <article class="panel stack">
+    <div class="section-heading">
+      <div>
+        <p class="eyebrow">Step 1 · Reference Tone</p>
+        <h2>Pink noise test signal</h2>
+      </div>
+    </div>
+    <p class="muted small-text" style="margin: 0;">Standard office speech-masking rooms target <strong>45–50 dBA</strong> (48 dBA sweet spot) measured outside the closed counseling room door at ear height.</p>
+    <div class="button-row">
+      <form action="/calibration/test-tone" method="post">
+        <button type="submit">Play 12s on Speaker</button>
+      </form>
+      <button type="button" class="secondary" data-noise-preview-toggle data-fixed-noise="pink">Browser Pink Noise</button>
+    </div>
+    <audio controls loop preload="none" class="sound-preview" src="/sounds/calibration-tone"></audio>
+    <div class="note-card">
+      <strong>Typical acoustic targets</strong>
+      <p class="muted small-text">Quiet therapy suite: <code>44–46 dBA</code> · Standard counseling hallway: <code>47–49 dBA</code> · Busy open-plan clinic: <code>50–52 dBA</code></p>
+    </div>
+  </article>
+
+  <article class="panel stack">
+    <div class="section-heading">
+      <div>
+        <p class="eyebrow">Step 2 · Log SPL Reading</p>
+        <h2>Speaker profile &amp; target</h2>
+      </div>
+    </div>
+    <form action="/calibration" method="post" class="stack">
+      <label>
+        Speaker profile
+        <select name="speaker_profile_id">
+          {% for profile in speaker_profiles %}
+          <option value="{{ profile.id }}" {% if settings.speaker_profile_id == profile.id %}selected{% endif %}>{{ profile.display_name }} (HP ≥ {{ profile.min_highpass_hz }} Hz)</option>
+          {% endfor %}
+        </select>
+      </label>
+      <div class="form-grid">
+        <label>
+          Target masking level (dBA)
+          <input type="number" step="0.5" min="30" max="65" name="calibration_target_dba" value="{{ settings.calibration_target_dba }}" />
+        </label>
+        <label>
+          Measured reading (dBA)
+          <input type="number" step="0.1" min="20" max="90" name="calibration_last_dba" value="{{ settings.calibration_last_dba }}" placeholder="e.g. 47.5" />
+        </label>
+      </div>
+      <label>
+        Notes (door seal, knob mark, room acoustics)
+        <textarea name="calibration_notes" rows="3" placeholder="e.g. Measured 3 ft outside Door B, Volbox dial at 11 o'clock.">{{ settings.calibration_notes }}</textarea>
+      </label>
+      <div>
+        <button type="submit">Save Calibration Log</button>
+      </div>
+    </form>
+  </article>
+</section>
+{% endblock %}

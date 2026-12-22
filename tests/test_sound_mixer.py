@@ -136,7 +136,7 @@ def test_preview_source_renders_short_browser_mix(
         assert output_path is not None
         assert output_path.suffix == ".wav"
         assert "-t" in captured["command"]
-        assert "45" in captured["command"]
+        assert "30" in captured["command"]
 
 
 def test_playback_source_applies_selected_speech_privacy_profile(
@@ -179,3 +179,23 @@ def test_playback_source_applies_selected_speech_privacy_profile(
         assert "equalizer=f=3000:t=q:w=1.100:g=-2.000" in command
         assert "treble=g=-2.000:f=8000:w=0.707" in command
         assert "alimiter=limit=0.8414" in command
+
+
+def test_playback_source_prunes_stale_cached_mixes() -> None:
+    with TemporaryDirectory() as temp_dir:
+        mix_dir = Path(temp_dir) / "mixes"
+        manager = SoundMixManager(mix_dir)
+        keep_file = mix_dir / "mix-keep.flac"
+        keep_file.write_bytes(b"keep")
+        for idx in range(26):
+            stale = mix_dir / f"mix-old-{idx:02d}.flac"
+            stale.write_bytes(b"old")
+            stale_ts = 1_700_000_000 + idx
+            import os
+            os.utime(stale, (stale_ts, stale_ts))
+
+        manager._prune_old_mixes(keep=keep_file, max_files=24)
+
+        remaining = list(mix_dir.glob("mix-*.flac"))
+        assert keep_file.exists()
+        assert len(remaining) <= 24

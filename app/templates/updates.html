@@ -10,13 +10,13 @@
   data-current-commit="{{ update_status.current_commit or '' }}"
   data-last-install-at="{{ update_status.last_install_at or '' }}"
 >
-  <div class="update-hero-copy stack">
+  <div class="stack" style="flex: 1 1 320px;">
     <div class="section-heading">
       <div>
-        <p class="eyebrow">Updates</p>
+        <p class="eyebrow">System Updates</p>
         <h1>Keep SoundMask current</h1>
+        <p class="muted" data-update-summary>{{ update_status.status_message }}</p>
       </div>
-      <p class="muted">Manual update checks run immediately here, and Linux installs still perform a daily background check.</p>
     </div>
     <div class="button-row">
       <form action="/updates/check" method="post">
@@ -24,52 +24,62 @@
       </form>
       {% if update_status.update_available %}
       <form action="/updates/install" method="post">
-        <button type="submit" class="secondary">Install Update</button>
+        <button type="submit" class="btn-play">Install Update Now</button>
+      </form>
+      {% if update_status.prompt_visible %}
+      <form action="/updates/dismiss" method="post">
+        <input type="hidden" name="commit" value="{{ update_status.latest_commit or '' }}" />
+        <button type="submit" class="secondary">Remind Me Later</button>
       </form>
       {% endif %}
-    </div>
-  </div>
-  <aside class="update-hero-meta">
-    <span class="update-state-badge{% if update_status.last_error %} error{% elif update_status.install_requested or update_status.install_in_progress %} pending{% elif update_status.update_available %} warning{% else %} ok{% endif %}" data-update-badge>
-      {% if update_status.last_error %}
-      Attention needed
-      {% elif update_status.install_in_progress %}
-      Installing update
-      {% elif update_status.install_requested %}
-      Install queued
-      {% elif update_status.update_available %}
-      Update available
-      {% else %}
-      Up to date
       {% endif %}
-    </span>
-  </aside>
+    </div>
+    <form action="/updates/toggle-auto" method="post" class="checkbox-row">
+      <label class="checkbox">
+        <input type="checkbox" name="auto_update_check_enabled" {% if auto_update_check_enabled %}checked{% endif %} onchange="this.form.submit()" />
+        Automatically check for updates and ask before installing
+      </label>
+    </form>
+  </div>
+  <span class="update-state-badge{% if update_status.last_error %} error{% elif update_status.install_requested or update_status.install_in_progress %} pending{% elif update_status.update_available %} warning{% else %} ok{% endif %}" data-update-badge>
+    {% if update_status.last_error %}
+      Attention needed
+    {% elif update_status.install_in_progress %}
+      Installing update
+    {% elif update_status.install_requested %}
+      Install queued
+    {% elif update_status.update_available %}
+      Update available
+    {% else %}
+      Up to date
+    {% endif %}
+  </span>
 </section>
 
 {% if update_status.check_requested_at %}
 <section class="banner warning-banner">
-  <strong>Background update check still pending</strong>
-  <p class="muted">A queued update-check request has not been cleared yet. If this lingers, review the Logs page or re-run the Linux installer to refresh the update worker units.</p>
+  <div>
+    <strong>Background update check pending</strong>
+    <p class="muted">If this persists, inspect the Logs page or re-run the Linux installer to refresh systemd watcher units.</p>
+  </div>
 </section>
 {% endif %}
 
 {% if update_status.install_requested or update_status.install_in_progress %}
 <section class="banner warning-banner">
-  <strong data-update-monitor-heading>{% if update_status.install_in_progress %}Installing update{% else %}Update install requested{% endif %}</strong>
-  <p class="muted" data-update-monitor-message>
-    {% if update_status.install_in_progress %}
-    SoundMask is installing the update now. This page will refresh automatically after the service comes back online.
-    {% else %}
-    SoundMask will install the update and restart itself shortly. This page will refresh automatically when the new version is live.
-    {% endif %}
-  </p>
+  <div>
+    <strong data-update-monitor-heading>{% if update_status.install_in_progress %}Installing update{% else %}Update install requested{% endif %}</strong>
+    <p class="muted" data-update-monitor-message>This page will automatically reload once SoundMask restarts on the new version.</p>
+  </div>
 </section>
 {% endif %}
 
 {% if update_status.last_error %}
-<section class="banner warning-banner">
-  <strong>Update issue</strong>
-  <p class="muted">{{ update_status.last_error }}</p>
+<section class="banner danger-banner">
+  <div>
+    <strong>Update issue</strong>
+    <p class="muted">{{ update_status.last_error }}</p>
+  </div>
 </section>
 {% endif %}
 
@@ -77,64 +87,41 @@
   <article class="panel stack">
     <div class="section-heading">
       <div>
-        <p class="eyebrow">Status</p>
-        <h2>Current update state</h2>
+        <p class="eyebrow">Build Info</p>
+        <h2>Current state</h2>
       </div>
     </div>
     <div class="status-stack">
-      <div class="status-row">
-        <span>Current version</span>
-        <strong>{{ update_status.current_version }}</strong>
-      </div>
-      <div class="status-row">
-        <span>Current branch</span>
-        <strong>{{ update_status.current_branch or 'Unavailable' }}</strong>
-      </div>
-      <div class="status-row">
-        <span>Current commit</span>
-        <strong>{{ update_status.current_commit[:7] if update_status.current_commit else 'Unavailable' }}</strong>
-      </div>
-      <div class="status-row">
-        <span>Latest commit</span>
-        <strong>{{ update_status.latest_commit[:7] if update_status.latest_commit else 'Unavailable' }}</strong>
-      </div>
-      <div class="status-row">
-        <span>Last checked</span>
-        <strong>{{ update_status.last_checked_label or 'Not checked yet' }}</strong>
-      </div>
-      <div class="status-row">
-        <span>Last install</span>
-        <strong>{{ update_status.last_install_label or 'Never' }}</strong>
-      </div>
-      <div class="status-row">
-        <span>Summary</span>
-        <strong data-update-summary>{{ update_status.status_message }}</strong>
-      </div>
+      <div class="status-row"><span>Version</span><strong class="mono">v{{ update_status.current_version }}</strong></div>
+      <div class="status-row"><span>Branch</span><strong class="mono">{{ update_status.current_branch or 'Unavailable' }}</strong></div>
+      <div class="status-row"><span>Current commit</span><strong class="mono">{{ update_status.current_commit[:7] if update_status.current_commit else 'Unavailable' }}</strong></div>
+      <div class="status-row"><span>Latest commit</span><strong class="mono">{{ update_status.latest_commit[:7] if update_status.latest_commit else 'Unavailable' }}</strong></div>
+      {% if update_status.latest_commit_summary %}
+      <div class="status-row"><span>What's new</span><strong>{{ update_status.latest_commit_summary }}</strong></div>
+      {% endif %}
+      <div class="status-row"><span>Last checked</span><strong>{{ update_status.last_checked_label or 'Not checked yet' }}</strong></div>
+      <div class="status-row"><span>Last install</span><strong>{{ update_status.last_install_label or 'Never' }}</strong></div>
     </div>
   </article>
 
   <article class="panel stack">
     <div class="section-heading">
       <div>
-        <p class="eyebrow">Policy</p>
-        <h2>How updates work</h2>
+        <p class="eyebrow">Update Policy</p>
+        <h2>How it works</h2>
       </div>
     </div>
     <div class="note-card">
-      <strong>Automatic checks</strong>
-      <p class="muted">Linux installs check the GitHub repo once per day and cache the result locally.</p>
+      <strong>Daily background checks</strong>
+      <p class="muted small-text">Linux appliances check the configured Git remote once per day via systemd timer and cache the result locally.</p>
     </div>
     <div class="note-card">
-      <strong>Manual checks</strong>
-      <p class="muted">The button above performs an immediate fetch and refreshes the status on this page after the request completes.</p>
+      <strong>Safe restarts</strong>
+      <p class="muted small-text">Tracked local changes halt automated updates to protect your checkout. Installing triggers an automatic restart.</p>
     </div>
     <div class="note-card">
-      <strong>Install behavior</strong>
-      <p class="muted">When an update is found, use the button above to queue installation. SoundMask will restart itself after the install completes.</p>
-    </div>
-    <div class="note-card">
-      <strong>Source</strong>
-      <p class="muted"><a class="text-link" href="{{ update_status.repo_url }}">{{ update_status.repo_url }}</a></p>
+      <strong>Upstream source</strong>
+      <p class="muted small-text"><a class="text-link mono" href="{{ update_status.repo_url }}">{{ update_status.repo_url }}</a></p>
     </div>
   </article>
 </section>

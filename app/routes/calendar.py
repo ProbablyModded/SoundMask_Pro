@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from urllib.parse import quote
+
 from fastapi import APIRouter, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
@@ -16,9 +18,8 @@ async def calendar_page(request: Request) -> HTMLResponse:
     db = request.app.state.db
     client = request.app.state.calendar_client
     settings = db.get_settings()
-    test_rule_error = None
-    if request.query_params.get("regex_error"):
-        test_rule_error = request.query_params["regex_error"]
+    test_rule_error = request.query_params.get("regex_error")
+    oauth_error = request.query_params.get("oauth_error")
     return request.app.state.templates.TemplateResponse(
         request,
         "calendar.html",
@@ -31,6 +32,7 @@ async def calendar_page(request: Request) -> HTMLResponse:
             "rules": db.get_title_rules(),
             "status": request.app.state.scheduler.get_status(),
             "regex_error": test_rule_error,
+            "oauth_error": oauth_error,
         },
     )
 
@@ -67,23 +69,34 @@ async def oauth_start(request: Request) -> RedirectResponse:
 @router.get("/oauth/callback", name="oauth_callback")
 @login_required
 async def oauth_callback(request: Request) -> RedirectResponse:
+    if request.query_params.get("error"):
+        error_msg = quote(f"Google OAuth cancelled: {request.query_params['error']}")
+        return RedirectResponse(url=f"/calendar?oauth_error={error_msg}", status_code=303)
     state = request.session.get("oauth_state")
+    returned_state = request.query_params.get("state")
+    if not state or not returned_state or state != returned_state:
+        error_msg = quote("Google OAuth session expired or state did not match. Please try connecting again.")
+        return RedirectResponse(url=f"/calendar?oauth_error={error_msg}", status_code=303)
     trigger_mode = request.session.get("oauth_trigger_mode", "freebusy")
-    flow = request.app.state.calendar_client.build_flow(
-        str(request.url_for("oauth_callback")),
-        trigger_mode,
-    )
-    flow.fetch_token(
-        authorization_response=str(request.url),
-        state=state,
-    )
-    credentials = flow.credentials
-    request.app.state.calendar_client.save_credentials(credentials)
-    account_email = None
+    try:
+        flow = request.app.state.calendar_client.build_flow(
+            str(request.url_for("oauth_callback")),
+            trigger_mode,
+        )
+        flow.fetch_token(
+            authorization_response=str(request.url),
+            state=state,
+        )
+        credentials = flow.credentials
+        request.app.state.calendar_client.save_credentials(credentials)
+    except Exception as exc:
+        error_msg = quote(f"Google OAuth failed: {exc}")
+        return RedirectResponse(url=f"/calendar?oauth_error={error_msg}", status_code=303)
+    request.session.pop("oauth_state", None)
     request.app.state.db.save_calendar_account(
         "google",
         str(request.app.state.calendar_client.token_path),
-        account_email,
+        None,
     )
     request.app.state.scheduler.sync_cycle()
     return RedirectResponse(url="/calendar", status_code=303)
@@ -218,7 +231,7 @@ async def add_rule(
     error = regex_error(rule)
     if error:
         return RedirectResponse(
-            url=f"/calendar?regex_error={error}",
+            url=f"/calendar?regex_error={quote(error)}",
             status_code=303,
         )
     request.app.state.db.add_title_rule(

@@ -1,37 +1,168 @@
 {% extends 'base.html' %}
 {% block title %}Dashboard | SoundMask{% endblock %}
 {% block content %}
-<div class="dashboard-shell">
-<section class="hero-panel dashboard-monitor">
-  <div class="hero-copy dashboard-monitor-copy">
-    <p class="eyebrow">Live Playback Monitor</p>
-    <h1>
-      {% if status.state == 'playing' %}
-      Playing now
-      {% elif status.state == 'error' %}
-      Attention needed
-      {% else %}
-      Idle, standing by
+<div class="dashboard-shell" data-dashboard-root data-status-endpoint="/actions/status" style="--state-accent: {{ console_accent_color }};">
+  <section
+    class="panel dashboard-console"
+    data-console-panel
+    data-playing="{{ 'true' if status.state == 'playing' else 'false' }}"
+    data-muted="{{ 'true' if status.muted else 'false' }}"
+    data-state="{{ 'error' if status.state == 'error' else 'muted' if status.muted else 'manual' if (status.state == 'playing' and status.manual_active) else 'playing' if status.state == 'playing' else 'idle' }}"
+  >
+    <div class="console-main">
+      <div class="console-state-row">
+        <span class="console-led-badge" data-console-badge>
+          <span class="console-led-dot" aria-hidden="true"></span>
+          <span data-console-badge-text>
+            {% if status.state == 'error' %}
+              Attention needed
+            {% elif status.muted %}
+              Session muted
+            {% elif status.state == 'playing' and status.manual_active %}
+              Manual override
+            {% elif status.state == 'playing' %}
+              Live session
+            {% else %}
+              Standing by
+            {% endif %}
+          </span>
+        </span>
+        {% if status.manual_active and manual_play_until_label %}
+        <span class="status-pill ok">Until {{ manual_play_until_label }}</span>
+        {% endif %}
+        <span class="status-pill neutral">{{ status.trigger_mode|replace('_', ' ')|title }}</span>
+      </div>
+
+      <div class="console-headline-group">
+        <h1 class="console-title" data-console-title>
+          {% if status.state == 'error' %}
+            Attention needed
+          {% elif status.muted %}
+            Muted
+          {% elif status.state == 'playing' %}
+            Playing now
+          {% else %}
+            Idle, ready
+          {% endif %}
+        </h1>
+        <div class="waveform-meter" aria-hidden="true">
+          {% for i in range(9) %}
+          <span style="--i: {{ i }};"></span>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="console-meta-chips">
+        <a href="/sounds" class="meta-chip" title="Open sound mix studio">
+          <span>Mix</span>
+          <strong data-console-mix>{{ status.active_sound }}</strong>
+        </a>
+        <a href="/settings" class="meta-chip" title="Open sound profile settings">
+          <span>DSP</span>
+          <strong>{{ effective_audio_profile.sound_profile_name }}</strong>
+        </a>
+        {% if status.lights_enabled %}
+        <a href="/lights" class="meta-chip" title="Open session lighting controls">
+          <span>LED</span>
+          <strong>{{ status.lights_scene|title }}</strong>
+        </a>
+        {% endif %}
+        {% if status.active_scene_name %}
+        <a href="/scenes" class="meta-chip" title="Manage scheduled scenes">
+          <span>Scene</span>
+          <strong>{{ status.active_scene_name }}</strong>
+        </a>
+        {% endif %}
+        {% if status.noise_gen_enabled %}
+        <a href="/sounds" class="meta-chip" title="Manage procedural masking noise">
+          <span>Gen</span>
+          <strong>{{ status.noise_gen_type|replace('_', ' ')|title }}</strong>
+        </a>
+        {% endif %}
+        {% if status.ending_soon %}
+        <span class="status-pill warning">Ending soon</span>
+        {% endif %}
+      </div>
+
+      {% if favorite_presets %}
+      <div class="fav-presets-row">
+        <span class="eyebrow">Favorites</span>
+        {% for preset in favorite_presets %}
+        <form action="/sounds/presets/apply" method="post">
+          <input type="hidden" name="preset_id" value="{{ preset.id }}" />
+          <input type="hidden" name="redirect_to" value="/" />
+          <button type="submit" class="secondary btn-sm">★ {{ preset.name }}</button>
+        </form>
+        {% endfor %}
+      </div>
       {% endif %}
-    </h1>
-    <div class="button-row dashboard-monitor-actions">
-      <form action="/actions/manual-play" method="post"><button type="submit">Manual Play</button></form>
-      <form action="/actions/manual-stop" method="post"><button type="submit" class="secondary">Stop</button></form>
-      <form action="/actions/test-sound" method="post"><button type="submit" class="secondary">Test Sound</button></form>
-      <form action="/actions/mute-current-session" method="post">
-        <button type="submit" class="secondary" {% if not can_mute_current_session %}disabled{% endif %}>Mute Current Session</button>
-      </form>
+
+      <div class="console-actions">
+        <form action="/actions/manual-play" method="post">
+          <button type="submit" class="btn-play">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+            <span>Manual Play</span>
+          </button>
+        </form>
+        <form action="/actions/manual-stop" method="post">
+          <button type="submit" class="secondary">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
+            <span>Stop</span>
+          </button>
+        </form>
+        <form action="/actions/test-sound" method="post">
+          <button type="submit" class="secondary">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+            <span>Test 10s</span>
+          </button>
+        </form>
+        {% if status.muted %}
+        <form action="/actions/unmute" method="post">
+          <button type="submit" class="secondary">Unmute Now</button>
+        </form>
+        {% else %}
+        <form action="/actions/mute-current-session" method="post">
+          <button type="submit" class="secondary" {% if not can_mute_current_session %}disabled{% endif %} data-mute-session-btn>Mute Session</button>
+        </form>
+        {% endif %}
+      </div>
     </div>
-    <form
-      action="/actions/volume"
-      method="post"
-      class="dashboard-volume-form"
-      data-volume-form
-      data-volume-live="{% if audio_status.backend == 'mpv' %}true{% else %}false{% endif %}"
-    >
-      <label class="dashboard-volume-field" for="dashboard-volume">
-        <span>Sound volume</span>
-        <div class="dashboard-volume-control">
+
+    <div class="console-dial-zone">
+      <form
+        action="/actions/volume"
+        method="post"
+        class="stack"
+        style="justify-items: center; gap: 0.65rem;"
+        data-volume-form
+        data-volume-live="{% if audio_status.backend == 'mpv' %}true{% else %}false{% endif %}"
+      >
+        <div
+          class="rotary-dial"
+          role="slider"
+          tabindex="0"
+          aria-label="Master sound volume"
+          aria-valuemin="0"
+          aria-valuemax="{{ max_volume_percent }}"
+          aria-valuenow="{{ status.volume_percent }}"
+          data-rotary-dial
+        >
+          <svg class="rotary-svg" viewBox="0 0 200 200" aria-hidden="true">
+            <g data-rotary-ticks></g>
+            <path class="rotary-track" d="M 43 157 A 80 80 0 1 1 157 157" />
+            <path class="rotary-boost-zone" data-rotary-boost-zone d="M 157 43 A 80 80 0 0 1 157 157" opacity="0.55" />
+            <path class="rotary-progress" data-rotary-progress d="M 43 157 A 80 80 0 1 1 157 157" />
+          </svg>
+          <div class="rotary-cap">
+            <div class="rotary-pointer" data-rotary-pointer></div>
+            <div class="rotary-readout">
+              <output for="dashboard-volume" data-volume-output>{{ status.volume_percent }}%</output>
+              <span data-volume-zone>{{ 'Boost' if status.volume_percent > 100 else 'Master' }}</span>
+            </div>
+          </div>
+        </div>
+        <div class="dial-fader-fallback">
+          <label class="sr-only" for="dashboard-volume">Master volume percent</label>
           <input
             id="dashboard-volume"
             type="range"
@@ -41,98 +172,194 @@
             value="{{ status.volume_percent }}"
             data-volume-slider
           />
+          <span class="dial-hint">Drag dial · Scroll · Arrow keys</span>
         </div>
-        <output for="dashboard-volume" data-volume-output>{{ status.volume_percent }}%</output>
-      </label>
-      <noscript>
-        <button type="submit" class="secondary">Apply Volume</button>
-      </noscript>
+        <noscript>
+          <button type="submit" class="secondary">Apply Volume</button>
+        </noscript>
+      </form>
+    </div>
+  </section>
+
+  {% if status.muted %}
+  <section class="banner warning-banner">
+    <div>
+      <strong>Audio is muted{% if mute_until_label %} until {{ mute_until_label }}{% endif %}</strong>
+      <p class="muted">Scheduled playback is temporarily silenced. Click Unmute Now or Manual Play to resume audio immediately.</p>
+    </div>
+    <form action="/actions/unmute" method="post">
+      <button type="submit" class="btn-sm">Unmute Now</button>
     </form>
-  </div>
-</section>
+  </section>
+  {% endif %}
 
-{% if not audio_diagnostics.mpv_available %}
-<section class="banner warning-banner">
-  <div>
-    <strong><code>mpv</code> is missing, so SoundMask is using {{ audio_diagnostics.loop_backend or 'a fallback backend' }}.</strong>
-    <p class="muted">Testing will still work, but <code>mpv</code> gives the appliance smoother loop playback, fade control, and better diagnostics. Install it with <code>{{ audio_diagnostics.install_hint }}</code>.</p>
-  </div>
-</section>
-{% elif audio_status.error %}
-<section class="banner warning-banner">
-  <div>
-    <strong>Audio warning</strong>
-    <p class="muted">{{ audio_status.error }}</p>
-  </div>
-</section>
-{% endif %}
+  {% if not audio_diagnostics.mpv_available %}
+  <section class="banner warning-banner">
+    <div>
+      <strong><code>mpv</code> is missing — using {{ audio_diagnostics.loop_backend or 'a fallback backend' }}</strong>
+      <p class="muted">Install <code>mpv</code> for seamless looping, live volume fades, and boost headroom: <code>{{ audio_diagnostics.install_hint }}</code></p>
+    </div>
+  </section>
+  {% elif audio_status.error %}
+  <section class="banner danger-banner">
+    <div>
+      <strong>Audio warning</strong>
+      <p class="muted">{{ audio_status.error }}</p>
+    </div>
+  </section>
+  {% endif %}
 
-<section class="panel dashboard-next-play">
-  <div class="dashboard-next-play-copy">
-    <p class="dashboard-current-datetime">{{ current_datetime_label }}</p>
-    <span>When SoundMask expects to play next:</span>
-    <strong>
-      {% if status.next_block %}
-      {{ next_block_label }}
-      {% elif status.active_block %}
-      No later window is scheduled right now.
-      {% else %}
-      Nothing is scheduled right now.
+  <section class="telemetry-strip">
+    <article class="telemetry-card">
+      <p class="eyebrow">Appliance Clock</p>
+      <div class="telemetry-value" data-live-clock data-iso="{{ current_time_iso }}">{{ current_datetime_label }}</div>
+      <div class="telemetry-sub">Active hours: {{ settings.active_hours_start }} – {{ settings.active_hours_end }}{% if not settings.active_hours_enabled %} (off){% endif %}</div>
+    </article>
+
+    <article class="telemetry-card">
+      <p class="eyebrow">Next Window</p>
+      <div class="telemetry-value" data-next-play-label>
+        {% if status.next_block %}
+          {{ next_block_label }}
+        {% elif status.active_block %}
+          In session now
+        {% else %}
+          Clear schedule
+        {% endif %}
+      </div>
+      <div class="telemetry-sub" data-next-play-countdown data-target-iso="{{ next_block_iso or '' }}" data-active-end-iso="{{ active_block_end_iso or '' }}">
+        {% if status.next_block %}
+          Upcoming buffered playback window
+        {% elif status.active_block %}
+          No later window scheduled today
+        {% else %}
+          Nothing queued for the next 72 hours
+        {% endif %}
+      </div>
+    </article>
+
+    <article class="telemetry-card">
+      <p class="eyebrow">Quick Silence</p>
+      <div class="button-row compact" style="margin-top: 0.25rem;">
+        <form action="/actions/mute" method="post">
+          <input type="hidden" name="minutes" value="15" />
+          <button type="submit" class="secondary btn-sm">15 min</button>
+        </form>
+        <form action="/actions/mute" method="post">
+          <input type="hidden" name="minutes" value="30" />
+          <button type="submit" class="secondary btn-sm">30 min</button>
+        </form>
+        <form action="/actions/mute" method="post">
+          <input type="hidden" name="minutes" value="60" />
+          <button type="submit" class="secondary btn-sm">60 min</button>
+        </form>
+      </div>
+      <div class="telemetry-sub">Temporarily pause automatic masking</div>
+    </article>
+  </section>
+
+  {% if settings.trigger_mode == 'fake' %}
+  <section class="panel fake-mode-card stack">
+    <div class="section-heading">
+      <div>
+        <p class="eyebrow">Development Sandbox</p>
+        <h2>Fake mode test blocks</h2>
+      </div>
+      <span class="status-pill warning">{{ fake_blocks|length }} queued</span>
+    </div>
+    <p class="muted small-text" style="margin: 0;">Trigger mode is set to <code>fake</code>. Queue a quick synthetic block below to test audio fading and LED transitions without connecting a calendar.</p>
+    <div class="button-row" style="align-items: flex-end; justify-content: space-between;">
+      <form action="/actions/fake-block" method="post" class="fake-block-form">
+        <label>
+          Starts in (min)
+          <input type="number" min="0" max="180" name="start_in_minutes" value="1" />
+        </label>
+        <label>
+          Duration (min)
+          <input type="number" min="1" max="240" name="duration_minutes" value="3" />
+        </label>
+        <button type="submit" class="btn-sm">Add Test Block</button>
+      </form>
+      {% if fake_blocks %}
+      <form action="/actions/fake-blocks/clear" method="post">
+        <button type="submit" class="danger btn-sm">Clear All</button>
+      </form>
       {% endif %}
-    </strong>
-  </div>
-</section>
+    </div>
+  </section>
+  {% endif %}
 
-<section class="panel dashboard-today-schedule">
-  <div class="section-heading dashboard-section-heading">
+  <section class="panel stack">
+    <div class="section-heading">
       <div>
         <p class="eyebrow">Today</p>
-        <h2>Today's Schedule</h2>
+        <h2>Today's schedule</h2>
       </div>
-  </div>
-    <div class="timeline-frame timeline-frame-dashboard">
+      <a class="button-link secondary btn-sm" href="/calendar-view">Full Week View</a>
+    </div>
+    <div class="timeline-frame">
       <div class="timeline-scale">
         {% for hour in schedule_view.timeline_hours %}
         <span>{{ hour }}</span>
         {% endfor %}
       </div>
-      <div class="timeline-track timeline-track-dashboard">
-        <div class="now-marker" style="left: {{ schedule_view.now_percent }}%;"></div>
+      <div class="timeline-track">
+        <div class="now-marker" style="left: {{ schedule_view.now_percent }}%;" title="Now: {{ schedule_view.now_label }}"></div>
         {% for segment in schedule_view.timeline_segments %}
-        <div class="timeline-segment timeline-segment-dashboard{% if segment.active %} active{% endif %}" style="left: {{ segment.left }}%; width: {{ segment.width }}%;"></div>
+        <div
+          class="timeline-segment{% if segment.active %} active{% endif %}"
+          style="left: {{ segment.left }}%; width: {{ segment.width }}%;"
+          title="{{ segment.label }} · {{ segment.source_label }}"
+        ></div>
         {% endfor %}
       </div>
     </div>
-    {% if not schedule_view.timeline_segments %}
-    <p class="muted dashboard-timeline-note">No playback is scheduled for today.</p>
-    {% endif %}
-</section>
-
-<section class="panel dashboard-health">
-  <div class="section-heading dashboard-section-heading">
-    <div>
-      <p class="eyebrow">System Health</p>
-      <h2>{{ health_summary.headline }}</h2>
-    </div>
-    <span class="status-pill{% if health_summary.warning_count %} warning{% else %} ok{% endif %}">
-      {% if health_summary.warning_count %}
-      {{ health_summary.warning_count }} attention
-      {% else %}
-      Healthy
-      {% endif %}
-    </span>
-  </div>
-  <div class="dashboard-health-grid">
-    {% for item in health_summary.checks %}
-    <article class="dashboard-health-card">
-      <div class="dashboard-health-card-top">
-        <span>{{ item.label }}</span>
-        <span class="status-pill {{ item.state }}">{{ item.value }}</span>
+    {% if schedule_view.entries %}
+    <div class="upcoming-chips">
+      {% for entry in schedule_view.entries %}
+      <div class="upcoming-chip{% if entry.active %} active{% endif %}">
+        <div>
+          <strong>{{ entry.start_label }} – {{ entry.end_label }}</strong>
+          <div class="muted small-text">{{ entry.source_label }}</div>
+        </div>
+        <span class="status-pill{% if entry.active %} ok{% else %} neutral{% endif %}">{{ 'Live' if entry.active else entry.duration_label }}</span>
       </div>
-      <p class="muted">{{ item.detail }}</p>
-    </article>
-    {% endfor %}
-  </div>
-</section>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty-state">
+      <h3>No playback scheduled today</h3>
+      <p class="muted">Synced appointments with masking buffers will illuminate along the 24-hour timeline above.</p>
+    </div>
+    {% endif %}
+  </section>
+
+  <section class="panel stack">
+    <div class="section-heading">
+      <div>
+        <p class="eyebrow">System Health</p>
+        <h2>{{ health_summary.headline }}</h2>
+      </div>
+      <span class="status-pill{% if health_summary.warning_count %} warning{% else %} ok{% endif %}">
+        {% if health_summary.warning_count %}
+        {{ health_summary.warning_count }} attention
+        {% else %}
+        All healthy
+        {% endif %}
+      </span>
+    </div>
+    <div class="dashboard-health-grid">
+      {% for item in health_summary.checks %}
+      {% set href = '/calendar' if item.label == 'Calendar sync' else '/settings' if item.label in ['Audio backend', 'Output device'] else '/updates' if item.label == 'Updates' else '/logs' %}
+      <a class="dashboard-health-card" href="{{ href }}">
+        <div class="dashboard-health-card-top">
+          <span>{{ item.label }}</span>
+          <span class="status-pill {{ item.state }}">{{ item.value }}</span>
+        </div>
+        <p class="muted">{{ item.detail }}</p>
+      </a>
+      {% endfor %}
+    </div>
+  </section>
 </div>
 {% endblock %}

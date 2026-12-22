@@ -5,12 +5,13 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
-from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, RedirectResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
 
 from app.audio import DEFAULT_VOLUME_PERCENT, MAX_MPV_VOLUME_PERCENT
 from app.auth import login_required
 from app.bundled_sounds import bundled_sounds_dir
 from app.models import ResolvedSoundMixLayer, SoundMixLayer
+from app.noise_generator import NOISE_TYPES
 from app.sound_categories import (
     DEFAULT_UPLOAD_CATEGORY,
     available_sound_categories,
@@ -19,6 +20,7 @@ from app.sound_categories import (
 )
 
 ALLOWED_EXTENSIONS = {".wav", ".mp3", ".ogg", ".flac"}
+MAX_UPLOAD_BYTES = 50 * 1024 * 1024
 
 router = APIRouter(prefix="/sounds")
 
@@ -79,6 +81,7 @@ def _resolved_preset_rows(
 ) -> list[dict[str, object]]:
     sounds_by_id = {sound.id: sound for sound in db.list_sounds()}
     current_signature = _layer_signature(db.get_sound_mix_layers())
+    favorite_ids = set(db.get_favorite_preset_ids())
     rows: list[dict[str, object]] = []
     for preset in db.list_sound_presets():
         resolved_layers: list[ResolvedSoundMixLayer] = []
@@ -105,9 +108,10 @@ def _resolved_preset_rows(
                 "updated_at": preset.updated_at,
                 "missing_layers": missing_layers,
                 "is_active": current_signature == _layer_signature(preset.layers),
+                "is_favorite": preset.id in favorite_ids,
             }
         )
-    return rows
+    return sorted(rows, key=lambda row: (0 if row["is_favorite"] else 1, str(row["name"]).casefold()))
 
 
 def _resolved_upload_category(
@@ -171,6 +175,8 @@ async def sounds_page(request: Request) -> HTMLResponse:
             "max_volume_percent": MAX_MPV_VOLUME_PERCENT,
             "audio_status": audio.status(),
             "audio_diagnostics": audio.diagnostics(),
+            "settings": db.get_settings(),
+            "noise_types": NOISE_TYPES,
             "sound_message": request.session.pop("sound_message", None),
         },
     )
@@ -183,11 +189,15 @@ async def upload_sound(
     sound_file: UploadFile = File(...),
     category_name: str = Form(DEFAULT_UPLOAD_CATEGORY),
     new_category_name: str = Form(""),
-) -> RedirectResponse:
+) -> Response:
+    wants_json = "application/json" in request.headers.get("accept", "").lower()
     filename = _safe_filename(sound_file.filename or "")
     extension = Path(filename).suffix.lower()
     if not filename or extension not in ALLOWED_EXTENSIONS:
-        request.session["sound_message"] = "Upload a WAV, MP3, OGG, or FLAC file."
+        msg = "Upload a WAV, MP3, OGG, or FLAC file."
+        if wants_json:
+            return JSONResponse({"ok": False, "message": msg}, status_code=400)
+        request.session["sound_message"] = msg
         return RedirectResponse(url="/sounds", status_code=303)
 
     available_categories = available_sound_categories(
@@ -200,8 +210,15 @@ async def upload_sound(
         available_categories,
     )
 
+    file_bytes = await sound_file.read(MAX_UPLOAD_BYTES + 1)
+    if len(file_bytes) > MAX_UPLOAD_BYTES:
+        msg = "Audio file is too large (maximum 50 MB)."
+        if wants_json:
+            return JSONResponse({"ok": False, "message": msg}, status_code=400)
+        request.session["sound_message"] = msg
+        return RedirectResponse(url="/sounds", status_code=303)
     target = request.app.state.config.paths.sounds / filename
-    target.write_bytes(await sound_file.read())
+    target.write_bytes(file_bytes)
     mime_type = sound_file.content_type or mimetypes.guess_type(filename)[0]
     sound = request.app.state.db.add_sound(
         filename,
@@ -212,8 +229,80 @@ async def upload_sound(
     )
     if request.app.state.db.get_active_sound() is None:
         request.app.state.db.set_active_sound(sound.id)
-    request.session["sound_message"] = f"Uploaded {filename} to {resolved_category}."
+    msg = f"Uploaded {filename} to {resolved_category}."
+    if wants_json:
+        return JSONResponse({"ok": True, "message": msg, "sound_id": sound.id, "filename": filename, "category": resolved_category})
+    request.session["sound_message"] = msg
     return RedirectResponse(url="/sounds", status_code=303)
+
+
+@router.post("/rename")
+@login_required
+async def rename_sound(
+    request: Request,
+    sound_id: int = Form(...),
+    display_name: str = Form(...),
+    category_name: str = Form(""),
+    new_category_name: str = Form(""),
+) -> RedirectResponse:
+    db = request.app.state.db
+    available_categories = available_sound_categories(
+        db.list_sounds(),
+        _bundled_sound_filenames(),
+    )
+    resolved_category = _resolved_upload_category(
+        category_name,
+        new_category_name,
+        available_categories,
+    )
+    try:
+        updated = db.update_sound_metadata(
+            sound_id,
+            display_name=display_name,
+            category=resolved_category,
+        )
+        request.session["sound_message"] = (
+            f"Updated '{updated.display_name}' ({resolved_category})."
+            if updated is not None
+            else "Sound not found."
+        )
+    except ValueError as exc:
+        request.session["sound_message"] = str(exc)
+    return RedirectResponse(url="/sounds", status_code=303)
+
+
+@router.post("/presets/favorite")
+@login_required
+async def toggle_favorite_preset(
+    request: Request,
+    preset_id: str = Form(...),
+) -> RedirectResponse:
+    db = request.app.state.db
+    preset = db.get_sound_preset(preset_id)
+    if preset is None:
+        request.session["sound_message"] = "That preset could not be found."
+        return RedirectResponse(url="/sounds", status_code=303)
+    is_fav = db.toggle_favorite_preset(preset_id)
+    request.session["sound_message"] = (
+        f"Pinned '{preset.name}' to Dashboard favorites."
+        if is_fav
+        else f"Removed '{preset.name}' from Dashboard favorites."
+    )
+    return RedirectResponse(url="/sounds", status_code=303)
+
+
+@router.get("/calibration-tone")
+@login_required
+async def stream_calibration_tone(request: Request) -> FileResponse:
+    tone_path = request.app.state.scheduler.ensure_calibration_asset()
+    return FileResponse(tone_path, media_type="audio/wav", filename=tone_path.name)
+
+
+@router.get("/chime-preview")
+@login_required
+async def stream_chime_preview(request: Request) -> FileResponse:
+    chime_path = request.app.state.scheduler.ensure_chime_asset()
+    return FileResponse(chime_path, media_type="audio/wav", filename=chime_path.name)
 
 
 @router.post("/mix")
@@ -272,18 +361,21 @@ async def save_preset(
 async def apply_preset(
     request: Request,
     preset_id: str = Form(...),
+    redirect_to: str = Form("/sounds"),
 ) -> RedirectResponse:
+    target = redirect_to if redirect_to in {"/", "/sounds", "/kiosk"} else "/sounds"
     db = request.app.state.db
     preset = db.get_sound_preset(preset_id)
     if preset is None:
         request.session["sound_message"] = "That preset could not be found."
-        return RedirectResponse(url="/sounds", status_code=303)
+        return RedirectResponse(url=target, status_code=303)
     db.set_sound_mix_layers(preset.layers)
     if len(preset.layers) == 1:
         db.set_active_sound(preset.layers[0].sound_id)
     request.app.state.scheduler.evaluate_playback()
-    request.session["sound_message"] = f"Loaded preset {preset.name}."
-    return RedirectResponse(url="/sounds", status_code=303)
+    if target == "/sounds":
+        request.session["sound_message"] = f"Loaded preset {preset.name}."
+    return RedirectResponse(url=target, status_code=303)
 
 
 @router.post("/presets/delete")

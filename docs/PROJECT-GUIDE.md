@@ -98,6 +98,6 @@ calendar data. Keep credentials and generated databases out of commits.
 
 Fork on GitHub, clone your fork, and create a branch for changes. Set up the
 environment above, run tests, then push the branch to your fork and open a
-pull request. The project currently declares a proprietary license in
-`pyproject.toml`; GitHub visibility alone does not grant reuse rights. Confirm
-licensing and bundled audio rights with the owner before redistribution.
+pull request. The software is released under the **MIT License** (`LICENSE`),
+consistent with the separately attributed Creative Commons audio samples
+documented in [`THIRD-PARTY-LICENSES.md`](../THIRD-PARTY-LICENSES.md).

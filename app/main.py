@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import logging
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
@@ -25,6 +26,7 @@ from app.display import (
 from app.logging_setup import configure_logging
 from app.lights import LightController, LightFirmwareManager
 from app.routes import (
+    api_router,
     calendar_router,
     calendar_view_router,
     dashboard_router,
@@ -32,16 +34,18 @@ from app.routes import (
     logs_router,
     settings_router,
     sounds_router,
+    studio_tools_router,
     updates_router,
 )
 from app.scheduler import SoundMaskScheduler
 from app.sound_mixer import SoundMixManager
 
 
+APP_DIR = Path(__file__).resolve().parent
 config = get_config()
 ensure_app_dirs(config)
 configure_logging(config)
-templates = Jinja2Templates(directory="app/templates")
+templates = Jinja2Templates(directory=str(APP_DIR / "templates"))
 templates.env.globals["app_version"] = __version__
 templates.env.filters["date_label"] = format_date_label
 templates.env.filters["datetime_label"] = format_datetime_label
@@ -66,6 +70,7 @@ scheduler = SoundMaskScheduler(
     ics_calendar_client,
     sound_mixer,
     light_controller,
+    config=config,
 )
 logger = logging.getLogger(__name__)
 
@@ -87,7 +92,7 @@ app.add_middleware(
     same_site="lax",
     max_age=60 * 60 * 8,
 )
-app.mount("/static", StaticFiles(directory="app/static"), name="static")
+app.mount("/static", StaticFiles(directory=str(APP_DIR / "static")), name="static")
 
 app.state.templates = templates
 app.state.db = database
@@ -102,6 +107,8 @@ app.state.light_controller = light_controller
 app.state.light_firmware = light_firmware
 
 app.include_router(dashboard_router)
+app.include_router(api_router)
+app.include_router(studio_tools_router)
 app.include_router(calendar_view_router)
 app.include_router(lights_router)
 app.include_router(logs_router)

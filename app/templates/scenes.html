@@ -1,0 +1,250 @@
+{% extends 'base.html' %}
+{% block title %}Scenes &amp; Automation | SoundMask{% endblock %}
+{% block content %}
+<section class="panel stack">
+  <div class="section-heading">
+    <div>
+      <p class="eyebrow">Automation</p>
+      <h1>Schedule-linked scenes &amp; cues</h1>
+      <p class="muted">Swap soundscapes and LED moods automatically by time of day or calendar rule, with gentle ramps and soft end-of-session cues.</p>
+    </div>
+    <form action="/scenes/toggle" method="post" class="button-row compact">
+      <label class="checkbox">
+        <input type="checkbox" name="schedule_scenes_enabled" {% if settings.schedule_scenes_enabled %}checked{% endif %} onchange="this.form.submit()" />
+        Enable scene automation
+      </label>
+    </form>
+  </div>
+</section>
+
+{% if scenes_message %}
+<section class="banner info-banner">
+  <div>
+    <strong>Automation updated</strong>
+    <p class="muted">{{ scenes_message }}</p>
+  </div>
+</section>
+{% endif %}
+
+<section class="grid-two">
+  <article class="panel stack">
+    <div class="section-heading">
+      <div>
+        <p class="eyebrow">Dayparts</p>
+        <h2>Time-of-day scenes</h2>
+      </div>
+      <span class="status-pill neutral">{{ daypart_scenes|length }} configured</span>
+    </div>
+    <p class="muted small-text" style="margin: 0;">Automatically shifts presets, LED color/effect, and optional volume override during each window. Overnight ranges (like <code>22:00</code>–<code>06:00</code>) work too.</p>
+
+    <form action="/scenes/daypart" method="post" class="subpanel stack">
+      <div class="form-grid">
+        <label>
+          Scene name
+          <input type="text" name="name" placeholder="e.g. Morning Sanctuary" required />
+        </label>
+        <label>
+          Sound preset
+          <select name="preset_id">
+            <option value="">Keep current mix</option>
+            {% for preset in presets %}
+            <option value="{{ preset.id }}">{{ preset.name }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label>
+          Start time
+          <input type="time" name="start_time" value="08:00" required />
+        </label>
+        <label>
+          End time
+          <input type="time" name="end_time" value="12:00" required />
+        </label>
+        <label class="color-field">
+          LED override color
+          <input type="color" name="led_color" value="#38bdf8" />
+        </label>
+        <label>
+          LED effect
+          <select name="led_effect">
+            <option value="">Keep default</option>
+            {% for val, lbl in light_effect_choices %}
+            <option value="{{ val }}">{{ lbl }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label>
+          Volume override (%)
+          <input type="number" min="0" max="150" name="volume_override" placeholder="Optional" />
+        </label>
+      </div>
+      <div>
+        <button type="submit">Add Scheduled Scene</button>
+      </div>
+    </form>
+
+    {% if daypart_scenes %}
+    <ul class="list-clean compact-list">
+      {% for sc in daypart_scenes %}
+      <li class="preset-row">
+        <div class="preset-copy">
+          <div class="preset-heading">
+            {% if sc.led_color %}<span class="swatch-dot" style="background: {{ sc.led_color }};"></span>{% endif %}
+            <strong>{{ sc.name }}</strong>
+            <span class="status-pill neutral mono">{{ sc.start_time }} – {{ sc.end_time }}</span>
+          </div>
+          <p class="muted">
+            {% if sc.volume_override is not none %}Vol {{ sc.volume_override }}% · {% endif %}
+            {% if sc.led_effect %}{{ sc.led_effect|title }} LED · {% endif %}
+            {% for p in presets %}{% if p.id == sc.preset_id %}{{ p.name }}{% endif %}{% else %}Current mix{% endfor %}
+          </p>
+        </div>
+        <form action="/scenes/daypart/delete" method="post">
+          <input type="hidden" name="scene_id" value="{{ sc.id }}" />
+          <button type="submit" class="danger btn-sm">Delete</button>
+        </form>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <div class="empty-state">
+      <h3>No time-of-day scenes yet</h3>
+      <p class="muted">Create morning, midday, and evening scenes above for effortless daily ambiance.</p>
+    </div>
+    {% endif %}
+  </article>
+
+  <article class="panel stack">
+    <div class="section-heading">
+      <div>
+        <p class="eyebrow">Calendar Rules</p>
+        <h2>Per-rule scene bindings</h2>
+      </div>
+    </div>
+    <p class="muted small-text" style="margin: 0;">Override the active mix and LED color when a specific Title Match rule triggers playback. Rule bindings take priority over daypart scenes.</p>
+    {% if rules %}
+    <div class="stack">
+      {% for rule in rules %}
+      {% set b = rule_bindings.get(rule.id|string, {}) %}
+      <form action="/scenes/rule-binding" method="post" class="subpanel stack" style="gap: 0.65rem;">
+        <input type="hidden" name="rule_id" value="{{ rule.id }}" />
+        <div class="section-heading" style="align-items: center;">
+          <div>
+            <span class="status-pill neutral mono">{{ rule.match_type }}</span>
+            <strong style="margin-left: 0.45rem;">{{ rule.match_text }}</strong>
+          </div>
+          <button type="submit" class="secondary btn-sm">Save Binding</button>
+        </div>
+        <div class="form-grid" style="grid-template-columns: minmax(0, 1fr) 82px minmax(0, 0.85fr);">
+          <label>
+            Preset
+            <select name="preset_id">
+              <option value="">Default mix</option>
+              {% for preset in presets %}
+              <option value="{{ preset.id }}" {% if b.get('preset_id') == preset.id %}selected{% endif %}>{{ preset.name }}</option>
+              {% endfor %}
+            </select>
+          </label>
+          <label class="color-field">
+            Color
+            <input type="color" name="led_color" value="{{ b.get('led_color') or '#38bdf8' }}" />
+          </label>
+          <label>
+            Effect
+            <select name="led_effect">
+              <option value="">Default</option>
+              {% for val, lbl in light_effect_choices %}
+              <option value="{{ val }}" {% if b.get('led_effect') == val %}selected{% endif %}>{{ lbl }}</option>
+              {% endfor %}
+            </select>
+          </label>
+        </div>
+      </form>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty-state">
+      <h3>No title rules yet</h3>
+      <p class="muted">Add rules in <a class="text-link" href="/calendar">Calendar Sync</a> to bind specific appointment types to unique scenes.</p>
+    </div>
+    {% endif %}
+  </article>
+</section>
+
+<section class="grid-two">
+  <article class="panel stack">
+    <div class="section-heading">
+      <div>
+        <p class="eyebrow">Adaptive Transitions</p>
+        <h2>Ramp, break floor &amp; end cue</h2>
+      </div>
+    </div>
+    <form action="/scenes/adaptive" method="post" class="stack">
+      <div class="subpanel stack" style="gap: 0.65rem;">
+        <label class="checkbox"><input type="checkbox" name="adaptive_ramp_enabled" {% if settings.adaptive_ramp_enabled %}checked{% endif %} /> Gentle start ramp (30% &rarr; 100% of target volume)</label>
+        <label>
+          Ramp duration (min)
+          <input type="number" min="1" max="30" name="adaptive_ramp_minutes" value="{{ settings.adaptive_ramp_minutes }}" />
+        </label>
+      </div>
+      <div class="subpanel stack" style="gap: 0.65rem;">
+        <label class="checkbox"><input type="checkbox" name="break_ambience_enabled" {% if settings.break_ambience_enabled %}checked{% endif %} /> Subtle ambience floor during breaks (within active hours)</label>
+        <label>
+          Break ambience level (%)
+          <input type="number" min="0" max="100" name="break_volume_percent" value="{{ settings.break_volume_percent }}" />
+        </label>
+      </div>
+      <div class="subpanel stack" style="gap: 0.65rem;">
+        <label class="checkbox"><input type="checkbox" name="end_warning_enabled" {% if settings.end_warning_enabled %}checked{% endif %} /> End-of-session amber LED pulse cue</label>
+        <div class="form-grid">
+          <label>
+            Warn before end (min)
+            <input type="number" min="1" max="30" name="end_warning_minutes" value="{{ settings.end_warning_minutes }}" />
+          </label>
+          <label class="color-field">
+            Warning LED color
+            <input type="color" name="end_warning_led_color" value="{{ settings.end_warning_led_color or '#F59E0B' }}" />
+          </label>
+        </div>
+        <label class="checkbox"><input type="checkbox" name="end_warning_chime_enabled" {% if settings.end_warning_chime_enabled %}checked{% endif %} /> Play gentle two-note soft chime once when warning begins</label>
+      </div>
+      <div class="button-row">
+        <button type="submit">Save Adaptive Cues</button>
+        <button type="submit" formaction="/scenes/test-chime" class="secondary">Test Chime on Speaker</button>
+      </div>
+      <audio controls preload="none" class="sound-preview" src="/sounds/chime-preview"></audio>
+    </form>
+  </article>
+
+  <article class="panel stack">
+    <div class="section-heading">
+      <div>
+        <p class="eyebrow">Seamless Masking</p>
+        <h2>Procedural noise generator</h2>
+      </div>
+      <span class="status-pill{% if settings.noise_gen_enabled %} ok{% else %} neutral{% endif %}">{{ 'Enabled' if settings.noise_gen_enabled else 'Off' }}</span>
+    </div>
+    <p class="muted small-text" style="margin: 0;">Synthesize seamless pink, brown, white, or speech-shaped masking noise locally—either layered beneath your favorite ambient track or standalone with zero loop seams.</p>
+    <form action="/scenes/noise-generator" method="post" class="stack">
+      <input type="hidden" name="redirect_to" value="/scenes" />
+      <label class="checkbox"><input type="checkbox" name="noise_gen_enabled" {% if settings.noise_gen_enabled %}checked{% endif %} /> Enable live procedural noise layer on appliance</label>
+      <label>
+        Noise contour
+        <select name="noise_gen_type" data-noise-type-select>
+          {% for n_key, n_label, n_desc in noise_types %}
+          <option value="{{ n_key }}" {% if settings.noise_gen_type == n_key %}selected{% endif %}>{{ n_label }} — {{ n_desc }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>
+        Generator layer level (%)
+        <input type="range" min="0" max="100" name="noise_gen_volume_percent" value="{{ settings.noise_gen_volume_percent }}" data-generic-range />
+      </label>
+      <div class="button-row">
+        <button type="submit">Save Noise Layer</button>
+        <button type="button" class="secondary" data-noise-preview-toggle>Preview Live in Browser</button>
+      </div>
+    </form>
+  </article>
+</section>
+{% endblock %}

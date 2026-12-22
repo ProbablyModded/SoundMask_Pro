@@ -484,3 +484,43 @@ def test_current_session_mute_until_tracks_the_active_appointment_window():
         assert scheduler.current_session_mute_until(
             now=datetime(2026, 7, 1, 18, 30, tzinfo=timezone.utc)
         ) == datetime(2026, 7, 1, 19, 3, tzinfo=timezone.utc)
+
+
+def test_manual_play_clears_active_mute_and_expired_mute_is_false():
+    with TemporaryDirectory() as temp_dir:
+        paths = AppPaths(
+            root=temp_dir,
+            database=f"{temp_dir}/SoundMask.sqlite",
+            sounds=f"{temp_dir}/sounds",
+            tokens=f"{temp_dir}/tokens",
+            logs=f"{temp_dir}/logs",
+        )
+        config = AppConfig(
+            env="test",
+            host="127.0.0.1",
+            port=8080,
+            session_secret="test-secret",
+            google_client_secret=None,
+            paths=paths,
+        )
+        for folder in (paths.root, paths.sounds, paths.tokens, paths.logs):
+            Path(folder).mkdir(parents=True, exist_ok=True)
+
+        scheduler = SoundMaskScheduler(
+            init_db(config),
+            AudioManager(Path(paths.logs) / "mpv.sock"),
+            GoogleCalendarClient(config),
+            IcsCalendarClient(config),
+            SoundMixManager(Path(paths.root) / "mixes"),
+        )
+        expired = (datetime.now(timezone.utc) - timedelta(minutes=5)).isoformat()
+        scheduler.db.set_state("mute_until", expired)
+        assert scheduler.get_status()["muted"] is False
+
+        scheduler.mute_for(30)
+        assert scheduler.get_status()["muted"] is True
+
+        scheduler.manual_play()
+        status = scheduler.get_status()
+        assert status["muted"] is False
+        assert status["manual_active"] is True

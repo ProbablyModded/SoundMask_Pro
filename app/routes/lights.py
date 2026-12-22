@@ -32,6 +32,15 @@ def _lights_context(request: Request) -> dict[str, object]:
         "firmware_status": firmware_status,
         "light_effect_choices": LIGHT_EFFECT_CHOICES,
         "light_scenes": LIGHT_SCENES,
+        "light_scenes_meta": [
+            {
+                "key": key,
+                "label": label,
+                "color": settings[f"lights_{key}_color"],
+                "effect": settings[f"lights_{key}_effect"],
+            }
+            for key, label in LIGHT_SCENES
+        ],
         "lights_message": request.session.pop("lights_message", None),
     }
 

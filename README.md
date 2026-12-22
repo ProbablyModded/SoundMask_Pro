@@ -1,261 +1,79 @@
-# SoundMask
+# SoundMask Pro
 
-For a new installation or fork, start with the [complete project guide](docs/PROJECT-GUIDE.md). For the printable enclosure, CAD sources, renders and wiring diagrams, see the [hardware guide](hardware/enclosure/README.md).
+**Local-first, privacy-preserving acoustic masking appliance for counseling offices & quiet studios.**
 
-SoundMask is a local-first sound-masking appliance for counseling offices. It runs a FastAPI web UI, watches either Google Calendar or a selected `.ics` feed/file, and loops a chosen local sound through `mpv` whenever an appointment window is active.
+🌐 **Documentation & Visual Site:** [probablymodded.github.io/SoundMask_Pro](https://probablymodded.github.io/SoundMask_Pro/) · **License:** [MIT](LICENSE) (code & hardware) + [Creative Commons](THIRD-PARTY-LICENSES.md) (bundled audio)
 
-See [CHANGELOG.md](CHANGELOG.md) for the running release history.
+![SoundMask v4 Enclosure](hardware/enclosure/docs/SoundMask-Render.png)
 
-## Privacy
+SoundMask Pro watches Google Calendar or any `.ics` feed and smoothly drives local ambient masking audio (`mpv` / `ffmpeg`) plus an optional USB-connected **ESP32-C3 backlit LED logo matrix**. Zero microphones, zero recording, zero analytics, zero cloud databases.
 
-SoundMask does not use microphones, recording, transcription, analytics, remote backends, or cloud databases. All control data stays on the device. In Title Match Mode, SoundMask must read Google Calendar event summaries to decide whether a rule matches. Use a generic appointment title such as `Counseling appointment` and avoid client names or PHI in event titles.
+## ⚡ One-Line Raspberry Pi Install (Ultra-Lightweight)
 
-By default, SoundMask stores only minimal trigger cache data:
+Runs cleanly on **Raspberry Pi OS Lite** (Pi Zero 2 W, Pi 3, Pi 4, Pi 5) with `--no-install-recommends`, direct ALSA audio (no PulseAudio/PipeWire/desktop bloat), RAM-tuned mix lengths, and a `256 MB` systemd ceiling:
 
-- Hashed event ID
-- Hashed summary
-- Start and end timestamps
-- Calendar ID
-- Matched rule ID
+```bash
+curl -fsSL https://raw.githubusercontent.com/ProbablyModded/SoundMask_Pro/main/scripts/install-pi.sh | sudo bash
+```
 
-It does not store descriptions, attendees, locations, conference links, notes, or attachments.
+Optional flags:
 
-## What It Does
+- `--with-esp32` — also install `arduino-cli`, `esp32:esp32`, `Adafruit NeoPixel`, and `ArduinoJson` for in-app USB firmware flashing.
+- `--port 8080` — serve on a custom port (default `80`).
+- `--hostname myroom` — customize the `.local` mDNS name (default `soundmask.local`).
+- `--uninstall` — stop and remove services & `/opt/SoundMask` while keeping your `/var/lib/soundmask` backup.
 
-- Runs locally on macOS during development and Linux in production
-- Plays a selected local sound while a trigger block is active
-- Supports `freebusy`, `title_match`, and `fake` trigger modes
-- Supports Google Calendar API and `.ics` calendar sources
-- Supports manual play, manual stop, mute, buffers, active hours, and sound testing
-- Uses SQLite for local settings and cache state
+After install, open `http://soundmask.local` (or `http://soundmask.local/kiosk` on a wall tablet!).
 
-## Hardware Requirements
+## Highlights
 
-- macOS development machine or Debian/Ubuntu Linux device
-- Dell Wyse 5070 supported for production target
-- Powered speaker connected by 3.5mm audio or USB audio
-- Reliable LAN access for the local web UI
+- **Hardware-Matched Obsidian & Daylight UI** — Animated v4 backlit waveform logo, interactive SVG rotary volume dial (`Boost` zone 101–150%), live waveform meter, and responsive mobile drawer.
+- **Acoustic Studio & Real-Time Web Audio Audition** — Blend bundled/uploaded channels with **Play Mix Live**, instant category/search filters, drag-and-drop multi-upload, inline rename/re-categorize, floating unsaved-mix bar, and Dashboard favorite pins.
+- **Seamless Procedural Masking Noise** — Built-in Web Audio & WAV generator for `Speech-Shaped`, `Pink`, `Brown`, and `White` noise with zero loop seams.
+- **Schedule-Linked Scenes & Adaptive Cues** — Daypart windows (including overnight), per-rule bindings, gentle start ramps, break ambience floor, and end-of-session amber LED pulse + optional soft chime.
+- **ESP32-C3 LED Matrix Designer** — Live virtual v4 faceplate simulator, scene colors/effects, one-click `109 LEDs · 115200` preset, and in-app firmware flashing.
+- **PWA Wall-Tablet Kiosk Mode** — Installable `/kiosk` view with giant backlit dial, quick Mute/Play, favorite presets, and Screen Wake Lock.
+- **Acoustic Calibration Wizard** — Play a pink-noise reference tone, enter an external SPL meter dBA reading, and get speech-privacy guidance (still zero microphones).
+- **Local REST API, Webhooks & Home Assistant MQTT** — Constant-time Bearer-token `/api/v1/*`, HMAC-SHA256 webhooks, and zero-dependency MQTT 3.1.1 auto-discovery.
+- **Backup & Restore** — Portable JSON export/import that strictly excludes password hashes, API tokens, MQTT passwords, webhook secrets, and OAuth tokens.
+- **Prompt-Driven Auto-Updates** — Checks periodically (every 12h + daily systemd timer) and displays a dismissible **Install Update / Remind Later** banner across the UI before applying updates.
 
-## macOS Development Setup
+## macOS / Local Development
 
 ```bash
 brew install python mpv ffmpeg
+git clone https://github.com/ProbablyModded/SoundMask_Pro.git
+cd SoundMask_Pro
 python3 -m venv .venv
 source .venv/bin/activate
-pip install -r requirements.txt
+pip install -e '.[dev]'
 soundmask serve --host 127.0.0.1 --port 8080 --reload
 ```
 
-Open http://127.0.0.1:8080
+Run tests: `pytest` (use `SOUNDMASK_DATA_DIR=./data/dev` to isolate experiments).
 
-## Linux Production Setup
+## Debian / Ubuntu Linux Server
 
 ```bash
-sudo apt update
-sudo apt install -y git
-git clone https://github.com/nickhighland/SoundMask.git ~/src/SoundMask
-cd ~/src/SoundMask
+git clone https://github.com/ProbablyModded/SoundMask_Pro.git ~/src/SoundMask_Pro
+cd ~/src/SoundMask_Pro
 sudo bash scripts/install-linux.sh
 ```
 
-The installer will:
+## Hardware, Wiring & Printing
 
-- Sync the checked-out repo into `/opt/SoundMask`
-- Create persistent app data under `/var/lib/soundmask`
-- Generate `/etc/soundmask/soundmask.env` with a stable session secret
-- Install and restart `soundmask.service`
+See [`hardware/enclosure/README.md`](hardware/enclosure/README.md) and the full visual walkthrough on the [SoundMask Pro GitHub site](https://probablymodded.github.io/SoundMask_Pro/#hardware) for:
 
-Then open `http://soundmask.local` or `http://DEVICE-IP`
+- STL & STEP files (`SoundMask-Base.stl`, `SoundMask-Cover.stl`, `SoundMask-Diffuser.stl`, `SoundMask.step`)
+- CadQuery parametric source (`enclosure.py`) & validator (`verify.py`)
+- Color-coded 3-page wiring guide, schematic PDF, fit guide PDF, and lightbox diffuser assembly
+- ESP32-C3 Arduino sketch (`firmware/esp32_c3_light_controller/esp32_c3_light_controller.ino`)
 
-If you want a different appliance web port later, open `Settings` in the app and use the `Web access port` section. SoundMask will update its Linux config and restart on the new port automatically.
+## Privacy
 
-## Google Calendar Setup
+SoundMask Pro has **no microphones, no audio recording, no transcription, no analytics, and no remote cloud database**. In FreeBusy mode it only caches hashed event IDs and start/end timestamps. Restrict web access to a trusted LAN—do not expose it directly to the public internet.
 
-1. Create a Google Cloud OAuth client for a desktop or web application.
-2. Enable the Google Calendar API.
-3. Place the client secret JSON in `/var/lib/soundmask/tokens/client_secret.json` on Linux or `~/.SoundMask/tokens/client_secret.json` on macOS, or set `SOUNDMASK_GOOGLE_CLIENT_SECRET`.
-4. Open the Calendar Settings page and start OAuth.
+## License
 
-## `.ics` Setup
-
-1. Open the Calendar Settings page.
-2. Set the Calendar Source to `.ics` feed or file.
-3. Add a local path, `file://` path, `https://` URL, or `webcal://` feed.
-4. Keep `freebusy` to treat matching events as busy blocks, or switch to `title_match` to apply title rules.
-
-## FreeBusy Mode
-
-FreeBusy Mode is the privacy-friendly default. It triggers sound whenever the selected calendar source is busy and does not need event titles.
-
-Recommended defaults:
-
-- Start buffer: 2 minutes
-- End buffer: 3 minutes
-- Max event duration: 240 minutes
-
-## Title Match Mode
-
-Title Match Mode uses Google event metadata or `.ics` event summaries and only needs limited title data to decide whether a rule matches.
-
-When Google is the selected source, SoundMask requests only:
-
-- `id`
-- `summary`
-- `start`
-- `end`
-- `status`
-- `transparency`
-
-Default rule: exact match for `Counseling appointment`
-
-Supported match types:
-
-- `exact`
-- `contains`
-- `starts_with`
-- `ends_with`
-- `regex`
-
-## Recommended Calendar Title
-
-Use `Counseling appointment` as the default event title. Keep titles generic to avoid PHI.
-
-## Audio Setup
-
-SoundMask uses `mpv` for playback:
-
-```bash
-mpv --no-video --loop-file=inf /path/to/sound.wav
-```
-
-Upload loops from the Sounds page, then mark one as active.
-
-## Lights
-
-SoundMask can also drive a USB-connected ESP32-C3 light controller for addressable LEDs during sessions.
-
-1. Install `arduino-cli`, the ESP32 board package, and the sketch libraries if you want SoundMask to flash the controller for you later:
-
-```bash
-arduino-cli core update-index
-arduino-cli core install esp32:esp32
-arduino-cli lib install Adafruit\ NeoPixel ArduinoJson
-```
-
-2. Either flash the sketch manually at `firmware/esp32_c3_light_controller/esp32_c3_light_controller.ino`, or connect the board and use the `Flash ESP32-C3` button on the `Lights` page.
-3. Connect the board to the SoundMask appliance by USB.
-4. Open the `Lights` page in SoundMask.
-5. Enable lights, choose the serial port or leave it on auto-detect, and set your session / muted / idle / error colors.
-6. Use the `Preview` buttons to test each scene before a live appointment.
-
-Linux installs now add the `soundmask` service user to the `dialout` group so it can open common USB serial devices such as `/dev/ttyUSB0` and `/dev/ttyACM0`.
-
-If your board still does not appear, verify permissions and inspect the device names with:
-
-```bash
-ls /dev/ttyUSB* /dev/ttyACM* 2>/dev/null
-groups soundmask
-```
-
-## Fake Mode Testing
-
-Use Fake Mode when developing without Google Calendar:
-
-1. Set trigger mode to `fake` on the Settings page.
-2. Open the Dashboard.
-3. Add a fake block starting in 1 minute and lasting 3 minutes.
-4. Confirm SoundMask starts and stops around the buffered window.
-
-## systemd Service
-
-The included service file is in `systemd/soundmask.service` and reads runtime configuration from `/etc/soundmask/soundmask.env`.
-
-```bash
-sudo systemctl status soundmask.service
-sudo systemctl restart soundmask.service
-```
-
-Common production settings:
-
-- `SOUNDMASK_HOST=0.0.0.0`
-- `SOUNDMASK_PORT=80`
-- `SOUNDMASK_DATA_DIR=/var/lib/soundmask`
-- `SOUNDMASK_SESSION_SECRET=<generated-by-installer>`
-
-You can change the Linux web port from the app at `Settings` -> `Web access port`, or manually with:
-
-```bash
-sudo sed -i 's/^SOUNDMASK_PORT=.*/SOUNDMASK_PORT=8081/' /etc/soundmask/soundmask.env
-sudo systemctl restart soundmask.service
-```
-
-## Updates
-
-- Linux installs check for updates once per day.
-- Open the `Updates` page in the app to run an immediate check or install the next available update.
-- Update installs restart SoundMask automatically after the new code is applied.
-- Manual checks run in the web app process, and the installer now registers `/opt/SoundMask` as a trusted git checkout so Git will not block update checks with a `safe.directory` warning.
-- Current Linux builds also grant the `soundmask` service user permission to start the root-owned update installer directly, so the `Install Update` button does not have to rely only on a filesystem watcher.
-
-If you need to manually update an older appliance build that predates the `safe.directory` fix:
-
-```bash
-cd /opt/SoundMask
-sudo git config --system --add safe.directory /opt/SoundMask
-sudo git pull --ff-only origin main
-sudo bash scripts/install-linux.sh
-```
-
-If `git pull` complains about permissions inside `.git`, repair that once and retry:
-
-```bash
-sudo chown -R soundmask:soundmask /opt/SoundMask/.git
-```
-
-If the `Install Update` button stays stuck on `Install queued`, manually update once with the commands above so the appliance picks up the direct-start update fix.
-
-## Troubleshooting Audio
-
-- Confirm `mpv` is installed and available on `PATH`
-- Confirm the selected sound file exists in the platform-specific sounds directory
-- On Linux, verify the device output with `aplay -l` and `alsamixer`
-- If `speaker-test` works in your shell but not in SoundMask, test as the service user too: `sudo -u soundmask speaker-test -c 2 -t sine -l 1`
-- Re-run `sudo bash scripts/install-linux.sh` after audio-related updates so the `soundmask` service user is added to the `audio` group
-- Test the sound from the dashboard or sounds page
-
-## Troubleshooting Google OAuth
-
-- Confirm the Calendar API is enabled in Google Cloud
-- Confirm the OAuth client secret JSON path is correct
-- If you switch from FreeBusy Mode to Title Match Mode, reconnect so the token has the required scope
-- If Google is unavailable, SoundMask falls back to cached same-day blocks when available
-
-## Troubleshooting `.ics`
-
-- Confirm the local file path or feed URL is reachable from the SoundMask host
-- If using `webcal://`, SoundMask converts it to `https://`
-- All-day events are ignored by default when `Ignore all-day events` is enabled in Settings
-- If a remote feed is temporarily unavailable, SoundMask falls back to cached blocks when available
-
-## Security Notes
-
-- The web UI is password-protected and stores only a password hash
-- Session cookies are HTTP-only
-- Bind to `127.0.0.1` in development
-- Do not expose SoundMask directly to the public internet
-- Place it on a trusted LAN only
-
-## Git and Packaging
-
-- Put this project in a git repo before distributing it because the Linux install flow expects a cloned checkout as its source.
-- Local package install now works with `pip install .` or `pip install -e .[dev]`.
-- The app exposes a `soundmask` CLI entrypoint for development and production service startup.
-
-## Project Layout
-
-- `app/`: FastAPI application, scheduler, audio, calendar client, templates, static assets
-- `sounds/`: Documentation for accepted sound assets
-- `data/`: Workspace placeholder for local data
-- `tests/`: Pure-logic and scheduler tests
-- `scripts/`: Development and Linux installation scripts
-- `systemd/`: Production service unit and example env file
+- **Code, UI, firmware, scripts, CAD & docs:** [MIT License](LICENSE)
+- **Bundled third-party audio samples (`app/bundled_sounds/`):** Creative Commons — see [THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md) for attributions.

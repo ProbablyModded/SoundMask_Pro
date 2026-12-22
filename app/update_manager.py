@@ -19,7 +19,11 @@ CHECK_REQUEST_FILE_NAME = "update-check-request.json"
 INSTALL_REQUEST_FILE_NAME = "update-install-request.json"
 DEFAULT_REMOTE = "origin"
 DEFAULT_BRANCH = "main"
-DEFAULT_REPO_URL = "https://github.com/nickhighland/SoundMask"
+DEFAULT_REPO_URL = os.getenv(
+    "SOUNDMASK_REPO_URL",
+    "https://github.com/ProbablyModded/SoundMask_Pro",
+)
+PI_INSTALL_MARKER = Path("/etc/soundmask/.pi-install")
 INSTALL_SERVICE_NAME = "soundmask-update-install.service"
 
 logger = logging.getLogger(__name__)
@@ -92,6 +96,8 @@ def load_status(config: AppConfig) -> dict[str, Any]:
     payload.setdefault("current_version", __version__)
     payload.setdefault("current_commit", None)
     payload.setdefault("latest_commit", None)
+    payload.setdefault("latest_commit_summary", "")
+    payload.setdefault("dismissed_commit", None)
     payload.setdefault("last_checked_at", None)
     payload.setdefault("last_install_at", None)
     payload.setdefault("install_in_progress", False)
@@ -104,7 +110,21 @@ def load_status(config: AppConfig) -> dict[str, Any]:
     payload["install_in_progress"] = bool(payload.get("install_in_progress", False))
     payload["update_available"] = bool(payload.get("update_available", False))
     payload["install_supported"] = (app_root(config) / ".git").exists()
+    payload["prompt_visible"] = bool(
+        payload["update_available"]
+        and not payload["install_requested"]
+        and not payload["install_in_progress"]
+        and payload.get("latest_commit")
+        and payload.get("latest_commit") != payload.get("dismissed_commit")
+    )
     return payload
+
+
+def dismiss_update_prompt(config: AppConfig, commit: str | None = None) -> dict[str, Any]:
+    current = load_status(config)
+    target = (commit or current.get("latest_commit") or "").strip() or None
+    save_status(config, {"dismissed_commit": target})
+    return load_status(config)
 
 
 def save_status(config: AppConfig, payload: dict[str, Any]) -> None:
@@ -258,12 +278,20 @@ def check_for_updates(config: AppConfig) -> dict[str, Any]:
         _run_git(config, "fetch", "--quiet", DEFAULT_REMOTE, DEFAULT_BRANCH)
         latest_commit = _run_git(config, "rev-parse", "FETCH_HEAD")
         update_available = current_commit != latest_commit
+        latest_commit_summary = ""
+        try:
+            latest_commit_summary = _run_git(
+                config, "log", "-1", "--format=%s", "FETCH_HEAD"
+            )
+        except Exception:
+            latest_commit_summary = ""
         payload = {
             **base_payload,
             "repo_url": repo_url,
             "current_branch": current_branch,
             "current_commit": current_commit,
             "latest_commit": latest_commit,
+            "latest_commit_summary": latest_commit_summary,
             "update_available": update_available,
             "install_supported": True,
             "last_error": None,
@@ -340,8 +368,13 @@ def install_update(config: AppConfig) -> dict[str, Any]:
             )
         _run_git(config, "checkout", DEFAULT_BRANCH)
         _run_git(config, "pull", "--ff-only", DEFAULT_REMOTE, DEFAULT_BRANCH)
+        installer_rel = (
+            "scripts/install-pi.sh"
+            if PI_INSTALL_MARKER.exists() and (app_root(config) / "scripts/install-pi.sh").exists()
+            else "scripts/install-linux.sh"
+        )
         _run_command(
-            ["/bin/bash", str(app_root(config) / "scripts/install-linux.sh")],
+            ["/bin/bash", str(app_root(config) / installer_rel)],
             cwd=app_root(config),
         )
         check_for_updates(config)

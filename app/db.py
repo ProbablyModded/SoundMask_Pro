@@ -58,8 +58,49 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "fade_out_seconds": 3,
     "manual_play_duration_minutes": 60,
     "debug_store_event_summaries": False,
+    "auto_update_check_enabled": True,
+    # Feature #1: Schedule-linked sound & light scenes
+    "schedule_scenes_enabled": False,
+    # Feature #3: Procedural speech-privacy masking noise generator
+    "noise_gen_enabled": False,
+    "noise_gen_type": "speech_shaped",
+    "noise_gen_volume_percent": 40,
+    # Feature #4: Adaptive ramp, break ambience & end-of-session cue
+    "adaptive_ramp_enabled": False,
+    "adaptive_ramp_minutes": 3,
+    "break_ambience_enabled": False,
+    "break_volume_percent": 20,
+    "end_warning_enabled": False,
+    "end_warning_minutes": 5,
+    "end_warning_chime_enabled": False,
+    "end_warning_led_color": "#F59E0B",
+    # Feature #5: Local API, webhooks & Home Assistant MQTT
+    "api_enabled": False,
+    "api_token": "",
+    "webhook_url": "",
+    "webhook_secret": "",
+    "mqtt_enabled": False,
+    "mqtt_host": "",
+    "mqtt_port": 1883,
+    "mqtt_topic_prefix": "soundmask",
+    "mqtt_username": "",
+    "mqtt_password": "",
+    # Feature #7: Acoustic calibration & SPL log
+    "calibration_target_dba": 48,
+    "calibration_last_dba": "",
+    "calibration_last_at": "",
+    "calibration_notes": "",
     **LIGHT_DEFAULT_SETTINGS,
 }
+
+SENSITIVE_SETTING_KEYS: frozenset[str] = frozenset(
+    {
+        "admin_password_hash",
+        "api_token",
+        "webhook_secret",
+        "mqtt_password",
+    }
+)
 
 
 def utcnow_iso() -> str:
@@ -418,6 +459,355 @@ class Database:
         with self.connect() as conn:
             conn.execute("DELETE FROM sounds WHERE id = ?", (sound_id,))
         return sound
+
+    def update_sound_metadata(
+        self,
+        sound_id: int,
+        *,
+        display_name: str,
+        category: str | None = None,
+    ) -> SoundRecord | None:
+        cleaned_name = " ".join(display_name.strip().split())
+        if not cleaned_name:
+            raise ValueError("Display name cannot be empty.")
+        cleaned_category = (
+            " ".join(category.strip().split()) if category and category.strip() else None
+        )
+        with self.connect() as conn:
+            cursor = conn.execute(
+                """
+                UPDATE sounds
+                SET display_name = ?, category = ?
+                WHERE id = ?
+                """,
+                (cleaned_name, cleaned_category, sound_id),
+            )
+            if cursor.rowcount == 0:
+                return None
+        return self.get_sound(sound_id)
+
+    def get_favorite_preset_ids(self) -> list[str]:
+        raw = self.get_state("favorite_preset_ids", [])
+        if not isinstance(raw, list):
+            return []
+        return [str(item) for item in raw if item]
+
+    def toggle_favorite_preset(self, preset_id: str) -> bool:
+        favorites = self.get_favorite_preset_ids()
+        if preset_id in favorites:
+            favorites = [item for item in favorites if item != preset_id]
+            self.set_state("favorite_preset_ids", favorites)
+            return False
+        favorites.append(preset_id)
+        self.set_state("favorite_preset_ids", favorites)
+        return True
+
+    def list_daypart_scenes(self) -> list[dict[str, Any]]:
+        raw = self.get_state("daypart_scenes", [])
+        if not isinstance(raw, list):
+            return []
+        cleaned = [item for item in raw if isinstance(item, dict) and item.get("id")]
+        return sorted(cleaned, key=lambda item: str(item.get("start_time") or "00:00"))
+
+    def save_daypart_scene(
+        self,
+        *,
+        name: str,
+        start_time: str,
+        end_time: str,
+        preset_id: str = "",
+        led_color: str = "",
+        led_effect: str = "",
+        volume_override: int | None = None,
+        scene_id: str | None = None,
+    ) -> dict[str, Any]:
+        cleaned_name = " ".join(name.strip().split())
+        if not cleaned_name:
+            raise ValueError("Scene name is required.")
+        scenes = self.list_daypart_scenes()
+        record = {
+            "id": scene_id or str(uuid4()),
+            "name": cleaned_name,
+            "start_time": start_time.strip(),
+            "end_time": end_time.strip(),
+            "preset_id": preset_id.strip(),
+            "led_color": led_color.strip().upper(),
+            "led_effect": led_effect.strip().lower(),
+            "volume_override": (
+                max(0, min(150, int(volume_override)))
+                if volume_override is not None
+                else None
+            ),
+        }
+        updated = [item for item in scenes if item.get("id") != record["id"]]
+        updated.append(record)
+        self.set_state("daypart_scenes", updated)
+        return record
+
+    def delete_daypart_scene(self, scene_id: str) -> None:
+        updated = [
+            item for item in self.list_daypart_scenes() if item.get("id") != scene_id
+        ]
+        self.set_state("daypart_scenes", updated)
+
+    def list_rule_scene_bindings(self) -> dict[str, dict[str, Any]]:
+        raw = self.get_state("rule_scene_bindings", {})
+        if not isinstance(raw, dict):
+            return {}
+        return {str(k): v for k, v in raw.items() if isinstance(v, dict)}
+
+    def set_rule_scene_binding(
+        self,
+        rule_id: int,
+        *,
+        preset_id: str = "",
+        led_color: str = "",
+        led_effect: str = "",
+    ) -> None:
+        bindings = self.list_rule_scene_bindings()
+        key = str(rule_id)
+        if not preset_id and not led_color and not led_effect:
+            bindings.pop(key, None)
+        else:
+            bindings[key] = {
+                "preset_id": preset_id.strip(),
+                "led_color": led_color.strip().upper(),
+                "led_effect": led_effect.strip().lower(),
+            }
+        self.set_state("rule_scene_bindings", bindings)
+
+    def export_backup_bundle(self) -> dict[str, Any]:
+        settings = {
+            k: v
+            for k, v in self.get_settings().items()
+            if k not in SENSITIVE_SETTING_KEYS
+        }
+        sounds_by_id = {sound.id: sound for sound in self.list_sounds()}
+        presets_export = []
+        for preset in self.list_sound_presets():
+            presets_export.append(
+                {
+                    "id": preset.id,
+                    "name": preset.name,
+                    "created_at": preset.created_at,
+                    "updated_at": preset.updated_at,
+                    "layers": [
+                        {
+                            "sound_filename": (
+                                sounds_by_id[layer.sound_id].filename
+                                if layer.sound_id in sounds_by_id
+                                else None
+                            ),
+                            "sound_id": layer.sound_id,
+                            "volume_percent": layer.volume_percent,
+                        }
+                        for layer in preset.layers
+                    ],
+                }
+            )
+        mix_export = [
+            {
+                "sound_filename": (
+                    sounds_by_id[layer.sound_id].filename
+                    if layer.sound_id in sounds_by_id
+                    else None
+                ),
+                "sound_id": layer.sound_id,
+                "volume_percent": layer.volume_percent,
+            }
+            for layer in self.get_sound_mix_layers()
+        ]
+        rules_export = [
+            {
+                "id": rule.id,
+                "enabled": rule.enabled,
+                "match_type": rule.match_type,
+                "match_text": rule.match_text,
+                "case_sensitive": rule.case_sensitive,
+                "trim_whitespace": rule.trim_whitespace,
+                "ignore_cancelled": rule.ignore_cancelled,
+                "ignore_transparent": rule.ignore_transparent,
+            }
+            for rule in self.get_title_rules()
+        ]
+        return {
+            "schema_version": 1,
+            "app": "SoundMask",
+            "exported_at": utcnow_iso(),
+            "settings": settings,
+            "sound_metadata": [
+                {
+                    "filename": sound.filename,
+                    "display_name": sound.display_name,
+                    "category": sound.category,
+                }
+                for sound in sounds_by_id.values()
+            ],
+            "sound_mix_layers": mix_export,
+            "sound_presets": presets_export,
+            "favorite_preset_ids": self.get_favorite_preset_ids(),
+            "daypart_scenes": self.list_daypart_scenes(),
+            "rule_scene_bindings": self.list_rule_scene_bindings(),
+            "title_match_rules": rules_export,
+            "ics_feeds": self.list_ics_feeds(),
+        }
+
+    def import_backup_bundle(self, bundle: dict[str, Any]) -> dict[str, int]:
+        if not isinstance(bundle, dict) or bundle.get("schema_version") != 1:
+            raise ValueError("Invalid SoundMask backup bundle (expected schema_version 1).")
+
+        counts = {
+            "settings": 0,
+            "sounds_updated": 0,
+            "presets": 0,
+            "daypart_scenes": 0,
+            "rules": 0,
+            "ics_feeds": 0,
+        }
+
+        incoming_settings = bundle.get("settings")
+        if isinstance(incoming_settings, dict):
+            for key, value in incoming_settings.items():
+                if key in SENSITIVE_SETTING_KEYS:
+                    continue
+                if key in DEFAULT_SETTINGS:
+                    self.set_setting(key, value)
+                    counts["settings"] += 1
+
+        sounds_by_filename = {
+            sound.filename: sound for sound in self.list_sounds()
+        }
+        sounds_by_id = {sound.id: sound for sound in sounds_by_filename.values()}
+
+        sound_meta = bundle.get("sound_metadata")
+        if isinstance(sound_meta, list):
+            for item in sound_meta:
+                if not isinstance(item, dict):
+                    continue
+                target = sounds_by_filename.get(str(item.get("filename") or ""))
+                if target is None:
+                    continue
+                display_name = str(item.get("display_name") or "").strip()
+                category = item.get("category")
+                if display_name:
+                    self.update_sound_metadata(
+                        target.id,
+                        display_name=display_name,
+                        category=str(category) if category is not None else None,
+                    )
+                    counts["sounds_updated"] += 1
+
+        def resolve_sound_id(raw_layer: dict[str, Any]) -> int | None:
+            fname = str(raw_layer.get("sound_filename") or "")
+            if fname and fname in sounds_by_filename:
+                return sounds_by_filename[fname].id
+            try:
+                candidate = int(raw_layer.get("sound_id"))
+            except (TypeError, ValueError):
+                return None
+            return candidate if candidate in sounds_by_id else None
+
+        incoming_presets = bundle.get("sound_presets")
+        if isinstance(incoming_presets, list):
+            imported_payload: list[dict[str, Any]] = []
+            for raw_preset in incoming_presets:
+                if not isinstance(raw_preset, dict):
+                    continue
+                name = str(raw_preset.get("name") or "").strip()
+                pid = str(raw_preset.get("id") or "").strip() or str(uuid4())
+                if not name:
+                    continue
+                layers: list[dict[str, Any]] = []
+                for raw_layer in raw_preset.get("layers", []):
+                    if not isinstance(raw_layer, dict):
+                        continue
+                    sid = resolve_sound_id(raw_layer)
+                    if sid is None:
+                        continue
+                    try:
+                        vol = max(0, min(100, int(raw_layer.get("volume_percent", 100))))
+                    except (TypeError, ValueError):
+                        vol = 100
+                    layers.append({"sound_id": sid, "volume_percent": vol})
+                if layers:
+                    now = utcnow_iso()
+                    imported_payload.append(
+                        {
+                            "id": pid,
+                            "name": name,
+                            "created_at": str(raw_preset.get("created_at") or now),
+                            "updated_at": str(raw_preset.get("updated_at") or now),
+                            "layers": layers,
+                        }
+                    )
+                    counts["presets"] += 1
+            self.set_state("sound_presets", imported_payload)
+
+        incoming_mix = bundle.get("sound_mix_layers")
+        if isinstance(incoming_mix, list):
+            restored_mix: list[SoundMixLayer] = []
+            for raw_layer in incoming_mix:
+                if not isinstance(raw_layer, dict):
+                    continue
+                sid = resolve_sound_id(raw_layer)
+                if sid is None:
+                    continue
+                try:
+                    vol = max(0, min(100, int(raw_layer.get("volume_percent", 100))))
+                except (TypeError, ValueError):
+                    vol = 100
+                restored_mix.append(SoundMixLayer(sound_id=sid, volume_percent=vol))
+            self.set_sound_mix_layers(restored_mix)
+
+        favorites = bundle.get("favorite_preset_ids")
+        if isinstance(favorites, list):
+            self.set_state("favorite_preset_ids", [str(item) for item in favorites if item])
+
+        dayparts = bundle.get("daypart_scenes")
+        if isinstance(dayparts, list):
+            valid_dayparts = [
+                item for item in dayparts if isinstance(item, dict) and item.get("name")
+            ]
+            self.set_state("daypart_scenes", valid_dayparts)
+            counts["daypart_scenes"] = len(valid_dayparts)
+
+        bindings = bundle.get("rule_scene_bindings")
+        if isinstance(bindings, dict):
+            self.set_state("rule_scene_bindings", bindings)
+
+        incoming_rules = bundle.get("title_match_rules")
+        if isinstance(incoming_rules, list):
+            with self.connect() as conn:
+                conn.execute("DELETE FROM title_match_rules")
+            for raw_rule in incoming_rules:
+                if not isinstance(raw_rule, dict):
+                    continue
+                match_text = str(raw_rule.get("match_text") or "").strip()
+                match_type = str(raw_rule.get("match_type") or "exact")
+                if not match_text:
+                    continue
+                self.add_title_rule(
+                    bool(raw_rule.get("enabled", True)),
+                    match_type,
+                    match_text,
+                    bool(raw_rule.get("case_sensitive", False)),
+                    bool(raw_rule.get("trim_whitespace", True)),
+                    bool(raw_rule.get("ignore_cancelled", True)),
+                    bool(raw_rule.get("ignore_transparent", True)),
+                )
+                counts["rules"] += 1
+
+        incoming_feeds = bundle.get("ics_feeds")
+        if isinstance(incoming_feeds, list):
+            valid_feeds = [
+                item
+                for item in incoming_feeds
+                if isinstance(item, dict) and str(item.get("location") or "").strip()
+            ]
+            self.set_state("ics_feeds", valid_feeds)
+            counts["ics_feeds"] = len(valid_feeds)
+
+        return counts
 
     def get_sound_mix_layers(self) -> list[SoundMixLayer]:
         payload = self.get_state("sound_mix_layers", None)

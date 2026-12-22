@@ -1,36 +1,36 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>{% if setup_mode %}Create Admin Password{% else %}Login{% endif %} | SoundMask</title>
+    <title>{% if setup_mode %}Create Admin Password{% else %}Sign In{% endif %} | SoundMask</title>
+    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', path='/favicon.svg') }}" />
     <link rel="stylesheet" href="{{ url_for('static', path='/style.css') }}" />
   </head>
   <body class="auth-page">
     <main class="auth-card">
-      <div class="auth-hero">
-        <p class="eyebrow">SoundMask</p>
-        <h1>{% if setup_mode %}Create admin password{% else %}Sign in{% endif %}</h1>
-        <p class="muted">Private local control for a counseling-office sound masking appliance.</p>
-      </div>
-      {% if error %}<p class="error">{{ error }}</p>{% endif %}
+      <div class="auth-logo-wrap">{% include '_logo.html' %}</div>
+      <p class="eyebrow">Acoustic Privacy Appliance</p>
+      <h1>{% if setup_mode %}Create admin password{% else %}Welcome back{% endif %}</h1>
+      <p class="muted">Local-first, zero-telemetry sound masking control for your office.</p>
+      {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
       <form method="post" class="stack">
         <label>
           Password
-          <input type="password" name="password" required data-autofocus />
+          <input type="password" name="password" required autocomplete="{% if setup_mode %}new-password{% else %}current-password{% endif %}" autofocus />
         </label>
         {% if setup_mode %}
         <label>
           Confirm password
-          <input type="password" name="password_confirm" required />
+          <input type="password" name="password_confirm" required autocomplete="new-password" />
         </label>
         {% endif %}
-        <button type="submit">{% if setup_mode %}Create password{% else %}Login{% endif %}</button>
+        <button type="submit">{% if setup_mode %}Create password &amp; enter{% else %}Sign in{% endif %}</button>
       </form>
       <div class="auth-footer">
         <span class="info-pill">Local-only</span>
         <span class="info-pill">Calendar-aware</span>
-        <span class="info-pill">Speaker ready</span>
+        <span class="info-pill">No microphones</span>
       </div>
     </main>
   </body>

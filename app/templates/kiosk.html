@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Kiosk | SoundMask</title>
+    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', path='/favicon.svg') }}" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="theme-color" content="#080c13" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <link rel="stylesheet" href="{{ url_for('static', path='/style.css') }}" />
+    <script defer src="{{ url_for('static', path='/app.js') }}"></script>
+  </head>
+  <body class="kiosk-body" style="--state-accent: {{ console_accent_color }};" data-dashboard-root data-status-endpoint="/actions/status">
+    <div class="kiosk-shell" data-console-panel data-playing="{{ 'true' if status.state == 'playing' else 'false' }}" data-muted="{{ 'true' if status.muted else 'false' }}">
+      <header class="kiosk-topbar">
+        <a href="/" class="kiosk-exit-link" title="Return to full console">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+          <span>Console</span>
+        </a>
+        <div class="kiosk-clock mono" data-kiosk-clock>{{ current_time_label }}</div>
+        <button type="button" class="secondary btn-sm" data-wakelock-toggle>Keep Awake</button>
+      </header>
+
+      <main class="kiosk-stage">
+        <div class="kiosk-face-col">
+          <div class="kiosk-halo">
+            <div class="kiosk-logo">{% include '_logo.html' %}</div>
+          </div>
+          <div class="console-led-badge" data-console-badge>
+            <span class="console-led-dot" aria-hidden="true"></span>
+            <span data-console-badge-text>
+              {% if status.state == 'error' %}Attention needed{% elif status.muted %}Muted{% elif status.ending_soon %}Ending soon{% elif status.state == 'playing' and status.manual_active %}Manual override{% elif status.state == 'playing' %}Masking active{% else %}Standing by{% endif %}
+            </span>
+          </div>
+          <div class="kiosk-mix-label" data-console-mix>{{ status.active_sound }}</div>
+          {% if next_label %}
+          <div class="muted small-text mono" data-next-play-label>Next window {{ next_label }}</div>
+          {% endif %}
+        </div>
+
+        <div class="kiosk-ctrl-col">
+          <form
+            action="/actions/volume"
+            method="post"
+            class="stack"
+            style="justify-items: center; gap: 0.7rem;"
+            data-volume-form
+            data-volume-live="{% if audio_status.backend == 'mpv' %}true{% else %}false{% endif %}"
+          >
+            <div class="rotary-dial kiosk-dial" role="slider" tabindex="0" aria-label="Master sound volume" aria-valuemin="0" aria-valuemax="{{ max_volume_percent }}" aria-valuenow="{{ status.volume_percent }}" data-rotary-dial>
+              <svg class="rotary-svg" viewBox="0 0 200 200" aria-hidden="true">
+                <g data-rotary-ticks></g>
+                <path class="rotary-track" d="M 43 157 A 80 80 0 1 1 157 157" />
+                <path class="rotary-boost-zone" data-rotary-boost-zone d="M 157 43 A 80 80 0 0 1 157 157" opacity="0.55" />
+                <path class="rotary-progress" data-rotary-progress d="M 43 157 A 80 80 0 1 1 157 157" />
+              </svg>
+              <div class="rotary-cap">
+                <div class="rotary-pointer" data-rotary-pointer></div>
+                <div class="rotary-readout">
+                  <output for="kiosk-volume" data-volume-output>{{ status.volume_percent }}%</output>
+                  <span data-volume-zone>{{ 'Boost' if status.volume_percent > 100 else 'Master' }}</span>
+                </div>
+              </div>
+            </div>
+            <input id="kiosk-volume" class="sr-only" type="range" name="volume_percent" min="0" max="{{ max_volume_percent }}" value="{{ status.volume_percent }}" data-volume-slider />
+          </form>
+
+          <div class="kiosk-actions">
+            <form action="/actions/manual-play" method="post">
+              <button type="submit" class="btn-play kiosk-btn">Play</button>
+            </form>
+            <form action="/actions/manual-stop" method="post">
+              <button type="submit" class="secondary kiosk-btn">Stop</button>
+            </form>
+            {% if status.muted %}
+            <form action="/actions/unmute" method="post">
+              <button type="submit" class="kiosk-btn">Unmute{% if mute_label %} ({{ mute_label }}){% endif %}</button>
+            </form>
+            {% else %}
+            <form action="/actions/mute" method="post">
+              <input type="hidden" name="minutes" value="30" />
+              <button type="submit" class="secondary kiosk-btn">Mute 30m</button>
+            </form>
+            {% endif %}
+          </div>
+
+          {% if favorite_presets %}
+          <div class="kiosk-presets">
+            {% for preset in favorite_presets %}
+            <form action="/sounds/presets/apply" method="post">
+              <input type="hidden" name="preset_id" value="{{ preset.id }}" />
+              <input type="hidden" name="redirect_to" value="/kiosk" />
+              <button type="submit" class="secondary btn-sm">{{ preset.name }}</button>
+            </form>
+            {% endfor %}
+          </div>
+          {% endif %}
+        </div>
+      </main>
+    </div>
+  </body>
+</html>

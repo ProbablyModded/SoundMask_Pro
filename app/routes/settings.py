@@ -63,6 +63,49 @@ def _optional_float_field(
     return round(parsed, 3)
 
 
+VALID_TRIGGER_MODES = {"freebusy", "title_match", "fake"}
+COMMON_TIMEZONES = [
+    "America/New_York",
+    "America/Chicago",
+    "America/Denver",
+    "America/Los_Angeles",
+    "America/Phoenix",
+    "America/Anchorage",
+    "Pacific/Honolulu",
+    "Europe/London",
+    "Europe/Paris",
+    "Europe/Berlin",
+    "Asia/Tokyo",
+    "Australia/Sydney",
+    "UTC",
+]
+
+
+def _sound_profile_payload(profile) -> dict[str, object]:
+    return {
+        "id": profile.id,
+        "name": profile.display_name,
+        "description": profile.description,
+        "highpass_hz": profile.highpass_hz,
+        "low_shelf": profile.low_shelf.to_payload() if profile.low_shelf else None,
+        "high_shelf": profile.high_shelf.to_payload() if profile.high_shelf else None,
+        "eq_bands": [band.to_payload() for band in profile.eq_bands],
+        "limiter_ceiling_db": profile.limiter_ceiling_db,
+    }
+
+
+def _speaker_profile_payload(profile) -> dict[str, object]:
+    return {
+        "id": profile.id,
+        "name": profile.display_name,
+        "description": profile.description,
+        "default_profile": profile.default_profile,
+        "min_highpass_hz": profile.min_highpass_hz,
+        "limiter_ceiling_db": profile.limiter_ceiling_db,
+        "eq_correction": [band.to_payload() for band in profile.eq_correction],
+    }
+
+
 def _settings_context(
     request: Request,
     *,
@@ -88,14 +131,18 @@ def _settings_context(
         "sound_profiles": sound_profiles,
         "speaker_profiles": speaker_profiles,
         "effective_audio_profile": effective_audio_profile,
+        "effective_audio_profile_payload": effective_audio_profile.to_payload(),
         "sound_profile_descriptions": {
-            profile.id: {
-                "name": profile.display_name,
-                "description": profile.description,
-            }
+            profile.id: _sound_profile_payload(profile)
             for profile in sound_profiles
         },
+        "speaker_profile_map": {
+            profile.id: _speaker_profile_payload(profile)
+            for profile in speaker_profiles
+        },
+        "common_timezones": COMMON_TIMEZONES,
         "advanced_eq_placeholder": ADVANCED_EQ_PLACEHOLDER,
+        "settings_message": request.session.pop("settings_message", None),
         "network_supported": config.is_production,
         "network_error": network_error,
         "network_status": network_status or load_network_status(config),
@@ -150,10 +197,13 @@ async def update_settings(
     speaker_ids = {profile.id for profile in audio_profiles.list_speaker_profiles()}
 
     try:
+        if trigger_mode not in VALID_TRIGGER_MODES:
+            raise ValueError("Choose a valid trigger mode.")
         if sound_profile_id not in profile_ids:
             raise ValueError("Choose a valid sound profile.")
         if speaker_profile_id not in speaker_ids:
             raise ValueError("Choose a valid speaker profile.")
+        normalized_timezone_name = validate_timezone_name(timezone_name)
         normalized_highpass = _optional_int_field(
             advanced_audio_highpass_hz,
             label="Advanced high-pass filter",
@@ -257,18 +307,6 @@ async def update_settings(
             status_code=400,
         )
 
-    try:
-        normalized_timezone_name = validate_timezone_name(timezone_name)
-    except ValueError as exc:
-        return request.app.state.templates.TemplateResponse(
-            request,
-            "settings.html",
-            _settings_context(
-                request,
-                settings_error=str(exc),
-            ),
-            status_code=400,
-        )
     db.set_setting("trigger_mode", trigger_mode)
     db.set_setting(
         "calendar_sync_interval_seconds",

@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SoundMask Pro — Open-Source Acoustic Privacy Appliance</title>
+  <meta name="description" content="Local-first, calendar-driven sound masking appliance with procedural noise generation, ESP32-C3 backlit enclosure, PWA kiosk mode, and Home Assistant integration." />
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
+  <link rel="stylesheet" href="style.css" />
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <header class="nav">
+    <div class="container nav-inner">
+      <a href="#top" class="nav-brand">
+        <img src="assets/favicon.svg" alt="" />
+        <span>SoundMask Pro</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary">
+        <a href="#features">Features</a>
+        <a href="#install">Raspberry Pi</a>
+        <a href="#hardware">Hardware &amp; Wiring</a>
+        <a href="#setup">Setup Guides</a>
+        <a href="#api">API &amp; MQTT</a>
+        <a href="#license">License</a>
+      </nav>
+      <a class="btn btn-secondary btn-sm" href="https://github.com/ProbablyModded/SoundMask_Pro" target="_blank" rel="noopener">GitHub</a>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- Hero -->
+    <section class="hero">
+      <div class="container hero-grid">
+        <div>
+          <div class="badge-row">
+            <span class="pill">Open Source · MIT + CC Audio</span>
+            <span class="pill emerald">Zero Microphones · 100% Local</span>
+          </div>
+          <h1>Calm, automatic acoustic privacy for every session.</h1>
+          <p class="lead">SoundMask Pro turns a Raspberry Pi or mini-PC into a whisper-quiet, calendar-driven sound masking appliance—complete with procedural speech-privacy noise, a live backlit ESP32-C3 LED logo, wall-tablet kiosk mode, and prompt-driven auto-updates.</p>
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="#install">Install on Raspberry Pi</a>
+            <a class="btn btn-secondary" href="#hardware">Build the v4 Enclosure</a>
+            <a class="btn btn-secondary" href="https://github.com/ProbablyModded/SoundMask_Pro/archive/refs/heads/main.zip">Download ZIP</a>
+          </div>
+          <p class="eyebrow" style="margin-bottom: 0.45rem;">One-line Raspberry Pi OS Lite install</p>
+          <div class="cmd-box">
+            <code id="pi-oneliner">curl -fsSL https://raw.githubusercontent.com/ProbablyModded/SoundMask_Pro/main/scripts/install-pi.sh | sudo bash</code>
+            <button type="button" class="copy-btn" data-copy="#pi-oneliner">Copy</button>
+          </div>
+        </div>
+        <div class="hero-render-card">
+          <img src="assets/SoundMask-Render.png" alt="SoundMask Pro v4 matte slate enclosure with glowing backlit waveform logo, tactile volume knob, and twin speaker grilles" data-zoom data-caption="SoundMask v4 — 218 × 218 × 76 mm printable enclosure with backlit 109-LED diffuser, momentary power/wake button, and front rotary knob." />
+        </div>
+      </div>
+    </section>
+
+    <!-- Interactive LED Faceplate Demo -->
+    <section class="section" id="preview">
+      <div class="container">
+        <div class="demo-panel">
+          <div class="fp-unit" id="demo-fp" data-effect="solid" style="--fp-color: #2d9bf0; --fp-brightness: 0.85;">
+            <div class="fp-aura"></div>
+            <div class="fp-logo"><div class="fp-logo-mask"></div></div>
+            <div class="fp-bottom">
+              <div class="fp-grille"></div>
+              <div class="fp-controls">
+                <div class="fp-btn"></div>
+                <div class="fp-knob"></div>
+              </div>
+              <div class="fp-grille"></div>
+            </div>
+          </div>
+          <div>
+            <p class="eyebrow">Interactive Preview</p>
+            <h2 style="margin: 0 0 0.5rem; font-family: var(--font-display); font-size: 2rem;">Backlit status at a glance</h2>
+            <p style="margin: 0; color: var(--text-secondary); line-height: 1.6;">The USB-connected ESP32-C3 drives a 109-pixel addressable LED matrix behind a translucent PETG diffuser—telling staff outside the door whether a session is live, muted, ending soon, or ready without ever showing a client's name.</p>
+            <div class="scene-pills" role="group" aria-label="Preview LED scene">
+              <button type="button" class="scene-pill active" data-fp-color="#2d9bf0" data-fp-effect="solid"><span class="dot" style="background:#2d9bf0;"></span>In Session</button>
+              <button type="button" class="scene-pill" data-fp-color="#18a957" data-fp-effect="solid"><span class="dot" style="background:#18a957;"></span>Manual Play</button>
+              <button type="button" class="scene-pill" data-fp-color="#f59e0b" data-fp-effect="pulse"><span class="dot" style="background:#f59e0b;"></span>Muted / Ending Soon</button>
+              <button type="button" class="scene-pill" data-fp-color="#818cf8" data-fp-effect="pulse"><span class="dot" style="background:#818cf8;"></span>Evening Scene</button>
+              <button type="button" class="scene-pill" data-fp-color="#f87171" data-fp-effect="pulse"><span class="dot" style="background:#f87171;"></span>Error</button>
+              <button type="button" class="scene-pill" data-fp-color="#38bdf8" data-fp-effect="rainbow"><span class="dot" style="background:linear-gradient(90deg,#f43f5e,#facc15,#34d399,#38bdf8);"></span>Rainbow</button>
+              <button type="button" class="scene-pill" data-fp-color="#364152" data-fp-effect="off"><span class="dot" style="background:#475569;"></span>Idle Off</button>
+            </div>
+            <label style="display: grid; gap: 0.4rem; max-width: 320px; color: var(--muted); font-family: var(--font-mono); font-size: 0.78rem;">
+              <span>DIFFUSER BRIGHTNESS: <strong id="demo-fp-pct" style="color: var(--accent);">85%</strong></span>
+              <input type="range" id="demo-fp-bright" min="15" max="100" value="85" style="accent-color: #64d2ff;" />
+            </label>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Features -->
+    <section class="section" id="features">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow">Capabilities</p>
+          <h2>Built like a dedicated boutique appliance.</h2>
+          <p>Every feature runs locally on a lightweight Python/FastAPI stack with SQLite, direct ALSA playback via <code>mpv</code>, and zero external cloud dependencies.</p>
+        </div>
+        <div class="grid-3">
+          <article class="card">
+            <div class="card-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></div>
+            <h3>Calendar-Driven Privacy</h3>
+            <p>Supports Google Calendar OAuth and any <code>.ics</code> / <code>webcal://</code> feed or local file. FreeBusy mode caches only hashed IDs and timestamps—no titles or PHI required.</p>
+          </article>
+          <article class="card">
+            <div class="card-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 12l4-4"/></svg></div>
+            <h3>Interactive Rotary Console</h3>
+            <p>Obsidian &amp; Daylight themes, animated waveform status, tactile drag/scroll/keyboard SVG rotary dial with Boost zone (101–150%), 15/30/60 min quick silence, and pinned favorites.</p>
+          </article>
+          <article class="card">
+            <div class="card-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></div>
+            <h3>Live Web Audio Mix Studio</h3>
+            <p>Layer bundled and uploaded WAV/MP3/OGG/FLAC tracks with instant <strong>Play Mix Live</strong> browser audition, drag-and-drop multi-upload, category filters, and inline rename/move.</p>
+          </article>
+          <article class="card">
+            <div class="card-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12h4l3-7 4 14 3-7h6"/></svg></div>
+            <h3>Procedural Noise Generator</h3>
+            <p>Synthesize seamless <strong>Speech-Shaped</strong>, <strong>Pink</strong>, <strong>Brown</strong>, or <strong>White</strong> masking noise in real time—solo or layered under rain and nature loops with zero audible seams.</p>
+          </article>
+          <article class="card">
+            <div class="card-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg></div>
+            <h3>Daypart Scenes &amp; Soft Cues</h3>
+            <p>Schedule time-of-day sound &amp; LED moods (including overnight ranges), per-rule bindings, gentle start ramps, break ambience floor, and end-of-session amber pulse + soft two-note chime.</p>
+          </article>
+          <article class="card">
+            <div class="card-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="18" x2="12" y2="21"/></svg></div>
+            <h3>PWA Kiosk &amp; Calibration</h3>
+            <p>Installable <code>/kiosk</code> wall-tablet mode with Screen Wake Lock plus a zero-mic SPL calibration wizard (reference pink-noise tone + manual dBA target feedback).</p>
+          </article>
+          <article class="card">
+            <div class="card-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg></div>
+            <h3>REST API, Webhooks &amp; MQTT</h3>
+            <p>Constant-time Bearer-token <code>/api/v1/*</code> endpoints, HMAC-SHA256 webhooks, and zero-dependency MQTT 3.1.1 Home Assistant auto-discovery for Stream Decks and smart buttons.</p>
+          </article>
+          <article class="card">
+            <div class="card-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></div>
+            <h3>Prompt-Driven Auto-Updates</h3>
+            <p>Checks periodically for new commits and shows a sleek dismissible banner across the UI asking if you want to install now—preserving your database, sounds, and secrets.</p>
+          </article>
+          <article class="card">
+            <div class="card-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/></svg></div>
+            <h3>Backup &amp; Restore Bundle</h3>
+            <p>One-click JSON export and restore of settings, presets, scenes, title rules, and feeds—automatically excluding password hashes, API tokens, and OAuth secrets.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Ultra-Lightweight Raspberry Pi Installer -->
+    <section class="section" id="install">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow">Raspberry Pi Deployment</p>
+          <h2>Extremely easy. Exceptionally lightweight.</h2>
+          <p>Designed specifically for <strong>Raspberry Pi OS Lite</strong> (Pi Zero 2 W, Pi 3, Pi 4, Pi 5). No desktop environment, no PulseAudio/PipeWire overhead, shallow clone, <code>--no-install-recommends</code>, direct ALSA audio, RAM-tuned mix lengths, and a strict <code>256 MB</code> systemd ceiling.</p>
+        </div>
+
+        <div class="steps">
+          <div class="step-card">
+            <div class="step-num">1</div>
+            <div>
+              <h3>Flash Raspberry Pi OS Lite (64-bit)</h3>
+              <p>Use Raspberry Pi Imager to flash <strong>Raspberry Pi OS Lite</strong>, enable SSH, and configure Wi-Fi or Ethernet. Attach your powered speaker via 3.5 mm jack or USB audio adapter (plus optional ESP32-C3 over USB).</p>
+            </div>
+          </div>
+          <div class="step-card">
+            <div class="step-num">2</div>
+            <div>
+              <h3>Run the one-command installer</h3>
+              <p>SSH into your Pi and run this single line. It installs all minimal prerequisites, tunes mix caching for your exact RAM size (<code>45s</code> on ≤1 GB, <code>60s</code> on ≤2 GB, <code>90s</code> otherwise), registers <code>soundmask.local</code>, and enables auto-update watchers.</p>
+              <div class="cmd-box" style="margin-top: 0.7rem;">
+                <code id="pi-cmd-2">curl -fsSL https://raw.githubusercontent.com/ProbablyModded/SoundMask_Pro/main/scripts/install-pi.sh | sudo bash</code>
+                <button type="button" class="copy-btn" data-copy="#pi-cmd-2">Copy</button>
+              </div>
+              <p style="margin-top: 0.6rem; font-size: 0.85rem;">Optional ESP32-C3 flashing toolchain (adds <code>arduino-cli</code>, ESP32 core, NeoPixel &amp; ArduinoJson):</p>
+              <div class="cmd-box" style="margin-top: 0.35rem;">
+                <code id="pi-cmd-esp">curl -fsSL https://raw.githubusercontent.com/ProbablyModded/SoundMask_Pro/main/scripts/install-pi.sh | sudo bash -s -- --with-esp32</code>
+                <button type="button" class="copy-btn" data-copy="#pi-cmd-esp">Copy</button>
+              </div>
+            </div>
+          </div>
+          <div class="step-card">
+            <div class="step-num">3</div>
+            <div>
+              <h3>Open the web console &amp; create your admin password</h3>
+              <p>Visit <code>http://soundmask.local</code> from any phone or laptop on the same LAN. Create an admin password, pick a sound or enable the procedural speech-privacy generator, run <strong>Calibration</strong>, and optionally open <code>http://soundmask.local/kiosk</code> on a tablet.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="table-wrap" style="margin-top: 1.5rem;">
+          <table>
+            <thead>
+              <tr><th>Installer Flag / Command</th><th>Purpose</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><code>--with-esp32</code></td><td>Installs <code>arduino-cli</code>, <code>esp32:esp32</code>, <code>Adafruit NeoPixel</code>, and <code>ArduinoJson</code> for in-app USB flashing.</td></tr>
+              <tr><td><code>--port 8080</code></td><td>Bind the web UI to a custom port (default is port <code>80</code>).</td></tr>
+              <tr><td><code>--hostname suite-b</code></td><td>Set a custom mDNS hostname (e.g., <code>http://suite-b.local</code>).</td></tr>
+              <tr><td><code>--uninstall</code></td><td>Cleanly stops and removes systemd units &amp; <code>/opt/SoundMask</code> while preserving <code>/var/lib/soundmask</code>.</td></tr>
+              <tr><td><code>sudo journalctl -u soundmask.service -f</code></td><td>Stream live appliance logs over SSH.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Hardware Enclosure, Renders & Wiring Guides -->
+    <section class="section" id="hardware">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow">Hardware Prototype v4</p>
+          <h2>Every enclosure render, section &amp; wiring guide.</h2>
+          <p>Click any image to zoom full-screen. The printable v4 shell measures <code>218 × 218 × 76 mm</code> with twin driver bays, a front rotary volume knob sleeve, a 12 mm momentary OS shutdown/wake button, and a removable 129.2 mm PETG diffuser behind the logo stencil.</p>
+        </div>
+
+        <div class="download-bar" style="margin-bottom: 1.6rem;">
+          <a class="btn btn-primary btn-sm" href="assets/SoundMask-Fit-Guide.pdf" target="_blank">Fit Guide PDF</a>
+          <a class="btn btn-primary btn-sm" href="assets/SoundMask-Color-Wiring.pdf" target="_blank">Color Wiring PDF (3-Page)</a>
+          <a class="btn btn-secondary btn-sm" href="assets/SoundMask-Wiring.pdf" target="_blank">Signal Schematic PDF</a>
+          <a class="btn btn-secondary btn-sm" href="https://github.com/ProbablyModded/SoundMask_Pro/tree/main/hardware/enclosure" target="_blank" rel="noopener">STLs, STEP &amp; CadQuery Source</a>
+          <a class="btn btn-secondary btn-sm" href="https://github.com/ProbablyModded/SoundMask_Pro/blob/main/firmware/esp32_c3_light_controller/esp32_c3_light_controller.ino" target="_blank" rel="noopener">ESP32-C3 Firmware (.ino)</a>
+        </div>
+
+        <div class="gallery-grid">
+          <figure class="gallery-card" style="margin:0;">
+            <img src="assets/SoundMask-Render.png" alt="Assembled v4 enclosure render" data-zoom data-caption="Assembled SoundMask v4 front faceplate with simulated cyan backlight, 12 mm momentary button, and front Volbox rotary knob." />
+            <figcaption class="gallery-caption"><h3>Assembled Front View</h3><p>Simulated backlighting through the 4 mm stencil cover. Print logo face down without mirroring in your slicer.</p></figcaption>
+          </figure>
+          <figure class="gallery-card" style="margin:0;">
+            <img src="assets/SoundMask-Components.png" alt="Internal component layout render" data-zoom data-caption="Component layout with front cover and light box hidden. Power bay: 84 × 70 × 32 mm; 20 M3 heat-set insert positions." />
+            <figcaption class="gallery-caption"><h3>Internal Component Layout</h3><p>Twin drivers, Volbox controller sleeve, Pi/compute board, ESP32-C3, and power bay clearances (right-angle plugs recommended).</p></figcaption>
+          </figure>
+          <figure class="gallery-card" style="margin:0;">
+            <img src="assets/SoundMask-Base-Loaded.png" alt="Loaded base enclosure" data-zoom data-caption="What remains inside the SoundMask-Base.stl shell when the front cover is removed." />
+            <figcaption class="gallery-caption"><h3>Base Shell — Loaded</h3><p>Print <code>SoundMask-Base.stl</code> wall-face down with chambers open upward at 100% scale (millimeter coordinates).</p></figcaption>
+          </figure>
+          <figure class="gallery-card" style="margin:0;">
+            <img src="assets/SoundMask-Interior.png" alt="Unloaded print orientation shells" data-zoom data-caption="Both unloaded enclosure shells in recommended bed print orientation." />
+            <figcaption class="gallery-caption"><h3>Unloaded Shells (Print Orientation)</h3><p>Base and cover shells with 20× M3 insert bores (check 4.35 mm bore against your specific brass insert kit).</p></figcaption>
+          </figure>
+          <figure class="gallery-card" style="margin:0;">
+            <img class="contain" src="assets/SoundMask-Lightbox.png" alt="Logo light box optical stack" data-zoom data-caption="Optical stack: 4 mm stencil cover, 1.6 mm translucent PETG diffuser disk, 15.5 mm air gap, and 132.08 mm 109-LED matrix." />
+            <figcaption class="gallery-caption"><h3>Logo Light Box &amp; Optical Stack</h3><p>15.5 mm nominal diffusion air gap lets neighboring WS2812B emitters blend smoothly through the stencil.</p></figcaption>
+          </figure>
+          <figure class="gallery-card" style="margin:0;">
+            <img class="contain" src="assets/SoundMask-Lightbox-Section.png" alt="Lightbox cross-section drawing" data-zoom data-caption="Cross-section dimensions of the removable 129.2 × 1.6 mm diffuser and LED retention ears (102 mm square centers)." />
+            <figcaption class="gallery-caption"><h3>Light Box Cross-Section</h3><p>Drop the diffuser into the 130 mm bore with 0.4 mm radial play and retain with small removable edge tabs.</p></figcaption>
+          </figure>
+          <figure class="gallery-card" style="margin:0;">
+            <img class="contain" src="assets/SoundMask-Color-Wiring-1.png" alt="Color wiring page 1: button and USB" data-zoom data-caption="Color Wiring 1/3 — Momentary soft shutdown/wake button and ESP32-C3 USB data connection." />
+            <figcaption class="gallery-caption"><h3>Color Wiring 1/3 — Button &amp; USB</h3><p>Normally-open dry contact momentary switch requests OS shutdown/wake (does not cut supply power).</p></figcaption>
+          </figure>
+          <figure class="gallery-card" style="margin:0;">
+            <img class="contain" src="assets/SoundMask-Color-Wiring-2.png" alt="Color wiring page 2: LED signal path" data-zoom data-caption="Color Wiring 2/3 — ESP32-C3 GPIO8 to WS2812B data path (109 pixels, 115200 baud)." />
+            <figcaption class="gallery-caption"><h3>Color Wiring 2/3 — LED Signal Path</h3><p>Connect ESP32-C3 GPIO8 to the 109-pixel WS2812B matrix data input. Configure <strong>109 LEDs · 115200 baud</strong> in the app.</p></figcaption>
+          </figure>
+          <figure class="gallery-card" style="margin:0;">
+            <img class="contain" src="assets/SoundMask-Color-Wiring-3.png" alt="Color wiring page 3: breadboard jumpers" data-zoom data-caption="Color Wiring 3/3 — Bench test breadboard jumper routing before final enclosure assembly." />
+            <figcaption class="gallery-caption"><h3>Color Wiring 3/3 — Breadboard Jumpers</h3><p>Bench-test your ESP32-C3, LEDs, and momentary switch before sealing inside the printed housing.</p></figcaption>
+          </figure>
+          <figure class="gallery-card" style="margin:0;">
+            <img class="contain" src="assets/SoundMask-Wiring.png" alt="Full signal schematic diagram" data-zoom data-caption="Full SoundMask signal schematic — Pi shutdown/wake GPIO, ESP32-C3 USB serial, and WS2812B signal line." />
+            <figcaption class="gallery-caption"><h3>Full Signal Schematic</h3><p>Always disconnect power before wiring; verify real board pin markings and electrical safety independently.</p></figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <!-- Full Setup Instructions -->
+    <section class="section" id="setup">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow">Step-by-Step Instructions</p>
+          <h2>Software, calendar, lighting &amp; calibration.</h2>
+          <p>Everything needed to go from an empty SD card to a calibrated, self-updating office unit.</p>
+        </div>
+        <div class="grid-2">
+          <article class="card">
+            <h3>macOS / Local Dev Setup</h3>
+            <pre class="code-block">brew install python mpv ffmpeg
+git clone https://github.com/ProbablyModded/SoundMask_Pro.git
+cd SoundMask_Pro
+python3 -m venv .venv &amp;&amp; source .venv/bin/activate
+pip install -e '.[dev]'
+SOUNDMASK_DATA_DIR=./data/dev soundmask serve --reload</pre>
+            <p style="margin-top: 0.7rem;">Run the unit test suite anytime with <code>pytest</code>.</p>
+          </article>
+          <article class="card">
+            <h3>Google Calendar &amp; <code>.ics</code> Setup</h3>
+            <p><strong>Option A — <code>.ics</code> feed (simplest):</strong> Open <em>Calendar Sync</em>, pick <code>.ics feed or file</code>, paste your <code>https://</code>, <code>webcal://</code>, or local path, and click <strong>Test Sync</strong>.</p>
+            <p style="margin-top: 0.65rem;"><strong>Option B — Google OAuth:</strong> Enable the Google Calendar API in Google Cloud, place your OAuth client JSON at <code>/var/lib/soundmask/tokens/client_secret.json</code> (or set <code>SOUNDMASK_GOOGLE_CLIENT_SECRET</code>), and connect in <em>Calendar Sync</em>. Use generic titles like <code>Counseling appointment</code>.</p>
+          </article>
+          <article class="card">
+            <h3>ESP32-C3 Firmware Flashing</h3>
+            <pre class="code-block">arduino-cli core update-index
+arduino-cli core install esp32:esp32
+arduino-cli lib install "Adafruit NeoPixel" "ArduinoJson"</pre>
+            <p style="margin-top: 0.7rem;">Plug in your ESP32-C3 via a USB data cable, open <strong>Session Lights</strong>, click <strong>Apply v4 Enclosure Preset (109 LEDs · 115200)</strong>, then click <strong>Flash ESP32-C3</strong> (or upload <code>firmware/esp32_c3_light_controller/esp32_c3_light_controller.ino</code> directly from Arduino IDE).</p>
+          </article>
+          <article class="card">
+            <h3>Acoustic Calibration &amp; Wall Tablet</h3>
+            <p>1. Open <strong>Calibration</strong> and play the pink-noise reference tone.<br/>
+            2. Measure 3 ft outside your closed office door with any phone SPL app.<br/>
+            3. Enter the reading — SoundMask targets <strong>45–50 dBA</strong> (48 dBA sweet spot) and saves your speaker profile notes.<br/>
+            4. On an iPad/tablet, visit <code>http://soundmask.local/kiosk</code> and tap <strong>Add to Home Screen</strong> for full-screen kiosk mode with Wake Lock.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- API & Home Assistant -->
+    <section class="section" id="api">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow">Automation</p>
+          <h2>Local REST API, webhooks &amp; Home Assistant MQTT.</h2>
+          <p>Enable integrations inside <strong>Settings → Integrations</strong> to generate a Bearer token, attach an HMAC-signed webhook, or push native Home Assistant MQTT discovery sensors with zero extra Python packages.</p>
+        </div>
+        <div class="grid-2">
+          <article class="card">
+            <h3>REST API Examples (Bearer Auth)</h3>
+            <pre class="code-block"># Live status
+curl -H "Authorization: Bearer YOUR_TOKEN" \
+  http://soundmask.local/api/v1/status
+
+# Mute for 30 minutes
+curl -X POST -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"minutes":30}' http://soundmask.local/api/v1/mute
+
+# Set volume to 75%
+curl -X POST -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"volume_percent":75}' http://soundmask.local/api/v1/volume</pre>
+          </article>
+          <article class="card">
+            <h3>Available Endpoints &amp; MQTT Topics</h3>
+            <p><code>GET /api/v1/status</code> · <code>POST /api/v1/play</code> · <code>POST /api/v1/stop</code> · <code>POST /api/v1/mute</code> · <code>POST /api/v1/unmute</code> · <code>POST /api/v1/volume</code> · <code>GET /api/v1/presets</code> · <code>POST /api/v1/preset/{id}</code> · <code>POST /api/v1/lights/preview</code> · <code>GET /api/v1/home-assistant/discovery</code></p>
+            <p style="margin-top: 0.75rem;">Clicking <strong>Push HA MQTT</strong> registers <code>SoundMask State</code>, <code>Active Mix</code>, <code>Volume</code>, and <code>Muted</code> entities under <code>homeassistant/sensor/*</code> automatically.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Auto-Updates & Troubleshooting -->
+    <section class="section" id="updates">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow">Maintenance &amp; FAQ</p>
+          <h2>Safe, prompt-driven updates &amp; troubleshooting.</h2>
+        </div>
+        <div class="grid-2">
+          <details class="faq" open>
+            <summary>How do auto-updates work?</summary>
+            <p>SoundMask checks the Git remote every 12 hours (plus via daily systemd timer on Linux/Pi). When a newer commit lands on <code>main</code>, a banner appears at the top of the UI showing what changed and asking if you want to <strong>Install Update</strong>, inspect <strong>Details</strong>, or <strong>Remind Later</strong>. Updates never overwrite <code>/var/lib/soundmask</code> or <code>/etc/soundmask/soundmask.env</code>.</p>
+          </details>
+          <details class="faq" open>
+            <summary>No audio plays on Raspberry Pi?</summary>
+            <p>Verify the service user can access ALSA with <code>sudo -u soundmask speaker-test -c 2 -t sine -l 1</code>, inspect devices with <code>aplay -l</code>, and select the exact output device under <strong>Settings → Audio</strong>.</p>
+          </details>
+          <details class="faq">
+            <summary>ESP32-C3 serial port doesn't appear?</summary>
+            <p>Confirm you are using a USB <strong>data</strong> cable (not charge-only), run <code>ls /dev/ttyUSB* /dev/ttyACM*</code>, and verify <code>groups soundmask</code> includes <code>dialout</code>.</p>
+          </details>
+          <details class="faq">
+            <summary>What is backed up in Backup / Restore?</summary>
+            <p>Settings, custom sound display names/categories, mix layers, presets, favorites, daypart scenes, rule bindings, title rules, and <code>.ics</code> feeds. Passwords, API tokens, webhook secrets, MQTT passwords, and OAuth tokens are strictly excluded.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- Open-Source License -->
+    <section class="section" id="license">
+      <div class="container">
+        <div class="card" style="padding: 1.8rem;">
+          <p class="eyebrow">Open Source Licensing</p>
+          <h2 style="margin: 0 0 0.6rem; font-family: var(--font-display);">MIT Software + Creative Commons Audio</h2>
+          <p style="max-width: 78ch;">All <strong>SoundMask Pro</strong> source code, UI templates, firmware, installers, systemd units, procedural audio generators, CAD files, and documentation are licensed under the <a href="https://github.com/ProbablyModded/SoundMask_Pro/blob/main/LICENSE" style="color:var(--accent);">MIT License</a>. Bundled third-party recordings in <code>app/bundled_sounds/</code> remain under their original Creative Commons licenses with attributions preserved in <a href="https://github.com/ProbablyModded/SoundMask_Pro/blob/main/THIRD-PARTY-LICENSES.md" style="color:var(--accent);">THIRD-PARTY-LICENSES.md</a>—fully separating permissive software reuse from media attribution requirements.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container footer-inner">
+      <span><strong>SoundMask Pro</strong> — Local-first acoustic privacy appliance · MIT License</span>
+      <div style="display: flex; gap: 1.25rem;">
+        <a href="https://github.com/ProbablyModded/SoundMask_Pro" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://github.com/ProbablyModded/SoundMask_Pro/blob/main/LICENSE" target="_blank" rel="noopener">MIT License</a>
+        <a href="https://github.com/ProbablyModded/SoundMask_Pro/blob/main/THIRD-PARTY-LICENSES.md" target="_blank" rel="noopener">Audio Attributions</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Full-screen image zoom lightbox -->
+  <div class="lightbox" id="lightbox" hidden role="dialog" aria-modal="true" aria-label="Enlarged image preview">
+    <button type="button" class="lightbox-close" id="lightbox-close" aria-label="Close preview">&times;</button>
+    <div style="display:grid;justify-items:center;">
+      <img id="lightbox-img" src="" alt="" />
+      <p class="lightbox-cap" id="lightbox-cap"></p>
+    </div>
+  </div>
+</body>
+</html>

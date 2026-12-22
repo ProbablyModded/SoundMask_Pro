@@ -1,64 +1,48 @@
 {% extends 'base.html' %}
-{% block title %}Calendar Settings | SoundMask{% endblock %}
+{% block title %}Calendar Sync | SoundMask{% endblock %}
 {% block content %}
 <section class="panel stack">
   <div class="section-heading">
     <div>
-      <p class="eyebrow">Calendar Settings</p>
-      <h1>Choose the source that drives playback</h1>
+      <p class="eyebrow">Calendar Sync</p>
+      <h1>Event source &amp; matching</h1>
+      <p class="muted">Connect Google Calendar or an <code>.ics</code> feed/file. Only minimal timestamps and hashes are cached locally.</p>
     </div>
-    <p class="muted">Use Google Calendar or a local / remote <code>.ics</code> feed for the windows SoundMask should follow.</p>
+    <span class="status-pill{% if status.last_sync_ok %} ok{% else %} neutral{% endif %}">{{ status.last_sync_message }}</span>
   </div>
+
+  {% if oauth_error %}
+  <section class="banner danger-banner">
+    <div>
+      <strong>OAuth issue</strong>
+      <p class="muted">{{ oauth_error }}</p>
+    </div>
+  </section>
+  {% endif %}
+
   <form action="/calendar/source" method="post" class="stack" id="calendar-source-form">
-    <div class="checkbox-row">
-      <label class="checkbox">
+    <div class="button-row" style="align-items: stretch;">
+      <label class="radio-card">
         <input type="radio" name="calendar_source" value="google" {% if settings.calendar_source == 'google' %}checked{% endif %} />
-        Google Calendar API
+        <span class="radio-card-copy">
+          <strong>Google Calendar API</strong>
+          <span>Read-only OAuth with free/busy or title match rules</span>
+        </span>
       </label>
-      <label class="checkbox">
+      <label class="radio-card">
         <input type="radio" name="calendar_source" value="ics" {% if settings.calendar_source == 'ics' %}checked{% endif %} />
-        <code>.ics</code> feed or file
+        <span class="radio-card-copy">
+          <strong>.ics feed or local file</strong>
+          <span>Supports <code>https://</code>, <code>webcal://</code>, and local paths</span>
+        </span>
       </label>
     </div>
   </form>
   <div class="button-row">
     <button type="submit" form="calendar-source-form">Save Source</button>
     <form action="/calendar/sync-test" method="post"><button type="submit" class="secondary">Test Sync</button></form>
+    <a class="button-link secondary" href="/calendar-view">View Week Grid</a>
   </div>
-  <p class="muted">Last sync status: {{ status.last_sync_message }}</p>
-</section>
-
-<section class="panel stack">
-  <div class="section-heading">
-    <div>
-      <p class="eyebrow">Calendar View</p>
-      <h2>Visible daily hours</h2>
-    </div>
-  </div>
-  <p class="muted">These hours control what the weekly calendar page displays each day.</p>
-  <form action="/calendar/display-hours" method="post" class="stack">
-    <div class="form-grid">
-      <label>
-        Show from
-        <select name="calendar_view_start_hour">
-          {% for hour in range(0, 24) %}
-          <option value="{{ hour }}" {% if settings.calendar_view_start_hour|int == hour %}selected{% endif %}>{{ (hour % 12) or 12 }}:00 {{ 'AM' if hour < 12 else 'PM' }}</option>
-          {% endfor %}
-        </select>
-      </label>
-      <label>
-        Show until
-        <select name="calendar_view_end_hour">
-          {% for hour in range(1, 25) %}
-          <option value="{{ hour }}" {% if settings.calendar_view_end_hour|int == hour %}selected{% endif %}>{{ (hour % 12) or 12 }}:00 {{ 'AM' if hour < 12 or hour == 24 else 'PM' }}</option>
-          {% endfor %}
-        </select>
-      </label>
-    </div>
-    <div class="button-row">
-      <button type="submit">Save Calendar Hours</button>
-    </div>
-  </form>
 </section>
 
 {% if settings.calendar_source == 'google' %}
@@ -69,27 +53,30 @@
         <p class="eyebrow">Provider</p>
         <h2>Google Calendar</h2>
       </div>
+      <span class="status-pill{% if connected_account %} ok{% else %} warning{% endif %}">
+        {{ 'Connected' if connected_account else 'Not connected' }}
+      </span>
     </div>
-    <p class="muted">SoundMask uses read-only Google access. Freebusy mode also requests event-read access so the visual calendar can mirror appointment times accurately. Older freebusy connections may need one reconnect after updating.</p>
-    {% if oauth_configured %}
-    <p>OAuth client file detected.</p>
-    {% else %}
-    <p class="error">Add your Google OAuth client secret JSON to the tokens folder or set <code>SOUNDMASK_GOOGLE_CLIENT_SECRET</code>.</p>
+    <p class="muted small-text" style="margin: 0;">SoundMask requests read-only calendar access so FreeBusy and the visual weekly schedule stay accurate without modifying your events.</p>
+    {% if not oauth_configured %}
+    <section class="banner warning-banner">
+      <div>
+        <strong>OAuth client secret missing</strong>
+        <p class="muted">Place <code>client_secret.json</code> in the tokens directory or set <code>SOUNDMASK_GOOGLE_CLIENT_SECRET</code>.</p>
+      </div>
+    </section>
     {% endif %}
-    <p>Connection: {{ connected_account.account_email if connected_account and connected_account.account_email else 'Connected locally' if connected_account else 'Not connected' }}</p>
     <div class="button-row">
-      <a class="button-link" href="/calendar/oauth/start">Connect Google Calendar</a>
+      <a class="button-link primary" href="/calendar/oauth/start">Connect Google Calendar</a>
       <form action="/calendar/disconnect" method="post"><button type="submit" class="secondary">Disconnect</button></form>
+      <form action="/calendar/discover" method="post"><button type="submit" class="secondary">Discover Calendars</button></form>
     </div>
-    <form action="/calendar/discover" method="post">
-      <button type="submit">Discover Calendars</button>
-    </form>
     <form action="/calendar/calendar-id" method="post" class="stack">
       <label>
         Add calendar ID manually
         <input type="text" name="calendar_id" placeholder="calendar-id@group.calendar.google.com" required />
       </label>
-      <button type="submit">Save Calendar ID</button>
+      <div><button type="submit" class="secondary">Save Calendar ID</button></div>
     </form>
   </article>
 
@@ -97,7 +84,7 @@
     <div class="section-heading">
       <div>
         <p class="eyebrow">Selection</p>
-        <h2>Selected calendars</h2>
+        <h2>Saved calendars</h2>
       </div>
     </div>
     {% if saved_calendars %}
@@ -118,7 +105,10 @@
       {% endfor %}
     </ul>
     {% else %}
-    <p>No calendars saved yet.</p>
+    <div class="empty-state">
+      <h3>No calendars saved yet</h3>
+      <p class="muted">Connect Google Calendar and click Discover Calendars.</p>
+    </div>
     {% endif %}
   </article>
 </section>
@@ -131,7 +121,6 @@
         <h2><code>.ics</code> sources</h2>
       </div>
     </div>
-    <p class="muted">Use a local file path, <code>file://</code> path, <code>https://</code> URL, or <code>webcal://</code> feed.</p>
     <form action="/calendar/ics-feeds" method="post" class="stack">
       <label>
         Label
@@ -141,7 +130,7 @@
         Feed location
         <input type="text" name="location" placeholder="https://example.com/calendar.ics" required />
       </label>
-      <button type="submit">Add .ics Feed</button>
+      <div><button type="submit">Add .ics Feed</button></div>
     </form>
   </article>
 
@@ -149,13 +138,13 @@
     <div class="section-heading">
       <div>
         <p class="eyebrow">Selection</p>
-        <h2>Saved <code>.ics</code> feeds</h2>
+        <h2>Saved feeds</h2>
       </div>
     </div>
     {% if ics_feeds %}
     <ul class="list-clean">
       {% for feed in ics_feeds %}
-      <li class="stack">
+      <li class="stack" style="gap: 0.6rem;">
         <form action="/calendar/ics-feeds/toggle" method="post" class="toggle-row calendar-selection-row">
           <input type="hidden" name="feed_id" value="{{ feed.id }}" />
           <div class="calendar-selection-copy">
@@ -166,68 +155,106 @@
             <input type="checkbox" name="enabled" {% if feed.enabled %}checked{% endif %} onchange="this.form.submit()" /> Enabled
           </label>
         </form>
-        <form action="/calendar/ics-feeds/delete" method="post">
-          <input type="hidden" name="feed_id" value="{{ feed.id }}" />
-          <button type="submit" class="danger">Delete</button>
-        </form>
+        <div>
+          <form action="/calendar/ics-feeds/delete" method="post" data-confirm="Remove feed '{{ feed.label }}'?">
+            <input type="hidden" name="feed_id" value="{{ feed.id }}" />
+            <button type="submit" class="danger btn-sm">Delete</button>
+          </form>
+        </div>
       </li>
       {% endfor %}
     </ul>
     {% else %}
-    <p>No <code>.ics</code> feeds saved yet.</p>
+    <div class="empty-state">
+      <h3>No feeds added yet</h3>
+      <p class="muted">Add a local file path, <code>https://</code> URL, or <code>webcal://</code> link.</p>
+    </div>
     {% endif %}
   </article>
 </section>
 {% endif %}
 
-<section class="panel stack">
-  <div class="section-heading">
-    <div>
-      <p class="eyebrow">Matching</p>
-      <h2>Title match rules</h2>
-    </div>
-  </div>
-  <p class="muted">Default privacy-friendly recommendation: use a generic title like Counseling appointment. These rules apply to both Google and <code>.ics</code> title matching.</p>
-  {% if regex_error %}<p class="error">Regex error: {{ regex_error }}</p>{% endif %}
-  <form action="/calendar/rules" method="post" class="stack">
-    <div class="form-grid">
-      <label>
-        Match type
-        <select name="match_type">
-          {% for match_type in ['exact', 'contains', 'starts_with', 'ends_with', 'regex'] %}
-          <option value="{{ match_type }}">{{ match_type }}</option>
-          {% endfor %}
-        </select>
-      </label>
-      <label>
-        Match text
-        <input type="text" name="match_text" value="Counseling appointment" required />
-      </label>
-    </div>
-    <div class="checkbox-row">
-      <label class="checkbox"><input type="checkbox" name="enabled" checked /> Enabled</label>
-      <label class="checkbox"><input type="checkbox" name="trim_whitespace" checked /> Trim whitespace</label>
-      <label class="checkbox"><input type="checkbox" name="ignore_cancelled" checked /> Ignore cancelled</label>
-      <label class="checkbox"><input type="checkbox" name="ignore_transparent" checked /> Ignore transparent</label>
-      <label class="checkbox"><input type="checkbox" name="case_sensitive" /> Case sensitive</label>
-    </div>
-    <button type="submit">Add Rule</button>
-  </form>
-  {% if rules %}
-  <ul class="list-clean">
-    {% for rule in rules %}
-    <li class="rule-row">
+<section class="grid-two">
+  <article class="panel stack">
+    <div class="section-heading">
       <div>
-        <strong>{{ rule.match_type }}</strong>
-        <p class="muted">{{ rule.match_text }}</p>
+        <p class="eyebrow">Display Range</p>
+        <h2>Visible daily hours</h2>
       </div>
-      <form action="/calendar/rules/delete" method="post">
-        <input type="hidden" name="rule_id" value="{{ rule.id }}" />
-        <button type="submit" class="danger">Delete</button>
-      </form>
-    </li>
-    {% endfor %}
-  </ul>
-  {% endif %}
+    </div>
+    <p class="muted small-text" style="margin: 0;">Controls which hours appear on the weekly Calendar page.</p>
+    <form action="/calendar/display-hours" method="post" class="stack">
+      <div class="form-grid">
+        <label>
+          Show from
+          <select name="calendar_view_start_hour">
+            {% for hour in range(0, 24) %}
+            <option value="{{ hour }}" {% if settings.calendar_view_start_hour|int == hour %}selected{% endif %}>{{ (hour % 12) or 12 }}:00 {{ 'AM' if hour < 12 else 'PM' }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label>
+          Show until
+          <select name="calendar_view_end_hour">
+            {% for hour in range(1, 25) %}
+            <option value="{{ hour }}" {% if settings.calendar_view_end_hour|int == hour %}selected{% endif %}>{{ (hour % 12) or 12 }}:00 {{ 'AM' if hour < 12 or hour == 24 else 'PM' }}</option>
+            {% endfor %}
+          </select>
+        </label>
+      </div>
+      <div><button type="submit">Save Visible Hours</button></div>
+    </form>
+  </article>
+
+  <article class="panel stack">
+    <div class="section-heading">
+      <div>
+        <p class="eyebrow">Title Match Mode</p>
+        <h2>Matching rules</h2>
+      </div>
+    </div>
+    <p class="muted small-text" style="margin: 0;">Use generic event titles like <code>Counseling appointment</code> — never put client names or PHI in calendar titles.</p>
+    {% if regex_error %}<p class="error" role="alert">Regex error: {{ regex_error }}</p>{% endif %}
+    <form action="/calendar/rules" method="post" class="stack">
+      <div class="form-grid">
+        <label>
+          Match type
+          <select name="match_type">
+            {% for match_type in ['exact', 'contains', 'starts_with', 'ends_with', 'regex'] %}
+            <option value="{{ match_type }}">{{ match_type }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label>
+          Match text
+          <input type="text" name="match_text" value="Counseling appointment" required />
+        </label>
+      </div>
+      <div class="checkbox-row">
+        <label class="checkbox"><input type="checkbox" name="enabled" checked /> Enabled</label>
+        <label class="checkbox"><input type="checkbox" name="trim_whitespace" checked /> Trim</label>
+        <label class="checkbox"><input type="checkbox" name="ignore_cancelled" checked /> Ignore cancelled</label>
+        <label class="checkbox"><input type="checkbox" name="ignore_transparent" checked /> Ignore free</label>
+        <label class="checkbox"><input type="checkbox" name="case_sensitive" /> Case sensitive</label>
+      </div>
+      <div><button type="submit">Add Rule</button></div>
+    </form>
+    {% if rules %}
+    <ul class="list-clean compact-list">
+      {% for rule in rules %}
+      <li class="rule-row">
+        <div>
+          <span class="status-pill neutral mono">{{ rule.match_type }}</span>
+          <strong style="margin-left: 0.45rem;">{{ rule.match_text }}</strong>
+        </div>
+        <form action="/calendar/rules/delete" method="post">
+          <input type="hidden" name="rule_id" value="{{ rule.id }}" />
+          <button type="submit" class="danger btn-sm">Delete</button>
+        </form>
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+  </article>
 </section>
 {% endblock %}

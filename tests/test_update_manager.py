@@ -10,6 +10,7 @@ from app.update_manager import (
     _run_git,
     _try_start_install_worker,
     check_for_updates,
+    dismiss_update_prompt,
     install_update,
     git_safe_directory,
     load_status,
@@ -253,3 +254,25 @@ def test_install_update_reports_tracked_changes(monkeypatch):
         assert "Tracked local changes are present in /opt/SoundMask." in status["last_error"]
         assert "app/update_manager.py" in status["last_error"]
         assert "README.md" in status["last_error"]
+
+
+def test_dismiss_update_prompt_hides_only_dismissed_commit():
+    with TemporaryDirectory() as temp_dir:
+        config = make_config(temp_dir)
+        from app.update_manager import save_status
+
+        save_status(
+            config,
+            {
+                "update_available": True,
+                "latest_commit": "deadbeef1234567",
+                "latest_commit_summary": "Add Raspberry Pi installer",
+            },
+        )
+        assert load_status(config)["prompt_visible"] is True
+
+        dismiss_update_prompt(config, "deadbeef1234567")
+        assert load_status(config)["prompt_visible"] is False
+
+        save_status(config, {"latest_commit": "cafebabe7654321"})
+        assert load_status(config)["prompt_visible"] is True

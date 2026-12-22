@@ -5,12 +5,21 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "soundmask"
 dynamic = ["version"]
-description = "Local-first calendar-driven sound masking appliance"
+description = "Local-first calendar-driven acoustic privacy & sound masking appliance"
 readme = "README.md"
 requires-python = ">=3.11"
-license = { text = "Proprietary" }
+license = { text = "MIT" }
 authors = [
   { name = "Nick Highland" }
+]
+classifiers = [
+  "License :: OSI Approved :: MIT License",
+  "Operating System :: POSIX :: Linux",
+  "Operating System :: MacOS",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
 ]
 dependencies = [
   "apscheduler>=3.10,<4.0",
