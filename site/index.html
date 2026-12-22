@@ -279,8 +279,26 @@
       <div class="container">
         <div class="section-head">
           <p class="eyebrow">Bill of Materials</p>
-          <h2>Shopping list.</h2>
-          <p>Clean, tracking-free product links plus every small component required by the v4 enclosure and color wiring sheets. Full specs in <a href="https://github.com/ProbablyModded/SoundMask_Pro/blob/main/hardware/enclosure/SHOPPING-LIST.md" target="_blank" rel="noopener" style="color:var(--accent);">SHOPPING-LIST.md</a>.</p>
+          <h2>Shopping list &amp; estimated cost.</h2>
+          <p>Clean, tracking-free links plus every part required by the v4 enclosure and color wiring sheets. Full breakdown in <a href="https://github.com/ProbablyModded/SoundMask_Pro/blob/main/hardware/enclosure/SHOPPING-LIST.md" target="_blank" rel="noopener" style="color:var(--accent);">SHOPPING-LIST.md</a>.</p>
+        </div>
+
+        <div class="grid-3" style="margin-bottom:1.35rem;">
+          <article class="card">
+            <p class="eyebrow">Audio-Only Build</p>
+            <h3 style="font-size:1.5rem; margin-bottom:0.25rem;">~$115–$195</h3>
+            <p>First unit buying full packs/spools (<strong>~$75–$125</strong> per extra unit). Skips ESP32-C3, LEDs, and level shifter.</p>
+          </article>
+          <article class="card" style="border-color:rgba(100,210,255,0.40);">
+            <p class="eyebrow">Full Backlit v4 Build</p>
+            <h3 style="font-size:1.5rem; margin-bottom:0.25rem; color:var(--accent);">~$175–$310</h3>
+            <p>Typical <strong>~$215–$255</strong> for your first unit with full spools &amp; packs (<strong>~$110–$165</strong> per extra unit).</p>
+          </article>
+          <article class="card">
+            <p class="eyebrow">Required Extras</p>
+            <h3 style="font-size:1.15rem; margin-bottom:0.25rem;">MicroSD + PETG</h3>
+            <p>Remember a <strong>16–32 GB A1 microSD card</strong> (~$6–$10) plus <strong>Black PETG</strong> and <strong>Translucent White PETG</strong> filament.</p>
+          </article>
         </div>
 
         <div class="grid-2">
@@ -288,36 +306,39 @@
             <h3>Core Electronics &amp; Audio</h3>
             <div class="table-wrap" style="margin-top:0.85rem;">
               <table>
-                <thead><tr><th>Part</th><th>Link / Spec</th></tr></thead>
+                <thead><tr><th>Part</th><th>Link / Spec</th><th>Est.</th></tr></thead>
                 <tbody>
-                  <tr><td>Speakers (to cannibalize)</td><td><a href="https://www.amazon.com/dp/B073WY1LX8" target="_blank" rel="noopener" style="color:var(--accent);">amazon.com/dp/B073WY1LX8</a></td></tr>
-                  <tr><td>Momentary Switch (12 mm)</td><td><a href="https://www.amazon.com/dp/B09VYRTTK4" target="_blank" rel="noopener" style="color:var(--accent);">amazon.com/dp/B09VYRTTK4</a></td></tr>
-                  <tr><td>Power Cord / Receptacle</td><td><a href="https://www.amazon.com/dp/B075RH52LW" target="_blank" rel="noopener" style="color:var(--accent);">amazon.com/dp/B075RH52LW</a></td></tr>
-                  <tr><td>Raspberry Pi 3B or newer</td><td>Pi 3B / 3B+ / 4 / 5 + 16–32 GB A1 microSD</td></tr>
-                  <tr><td>Small USB Charger</td><td>5 V (2.5 A+ Pi 3B, 3 A+ Pi 4, 5 A Pi 5)</td></tr>
-                  <tr><td>Volbox 3.5 mm Volume Knob</td><td><code>15.07 × 36.35 × 44.24 mm</code>, centered <code>12.355 mm</code> knob</td></tr>
+                  <tr><td>Speakers (to cannibalize)</td><td><a href="https://www.amazon.com/dp/B073WY1LX8" target="_blank" rel="noopener" style="color:var(--accent);">amazon.com/dp/B073WY1LX8</a></td><td>~$14–20</td></tr>
+                  <tr><td>Momentary Switch (12 mm)</td><td><a href="https://www.amazon.com/dp/B09VYRTTK4" target="_blank" rel="noopener" style="color:var(--accent);">amazon.com/dp/B09VYRTTK4</a></td><td>~$6–10</td></tr>
+                  <tr><td>Power Cord / Receptacle</td><td><a href="https://www.amazon.com/dp/B075RH52LW" target="_blank" rel="noopener" style="color:var(--accent);">amazon.com/dp/B075RH52LW</a></td><td>~$8–12</td></tr>
+                  <tr><td>Volbox 3.5 mm Volume Knob</td><td><a href="https://www.amazon.com/dp/B071VL2GF8" target="_blank" rel="noopener" style="color:var(--accent);">amazon.com/dp/B071VL2GF8</a></td><td>~$15–20</td></tr>
+                  <tr><td>Right-Angle 3.5 mm Cable</td><td><a href="https://www.amazon.com/dp/B08PBTJ71T" target="_blank" rel="noopener" style="color:var(--accent);">amazon.com/dp/B08PBTJ71T</a></td><td>~$6–10</td></tr>
+                  <tr><td>Raspberry Pi 3B or newer</td><td>Pi 3B / 3B+ / 4 / 5 <em>(+ 16–32 GB microSD)</em></td><td>~$41–65</td></tr>
+                  <tr><td>Small USB Charger</td><td>5 V (2.5 A+ Pi 3B, 3 A+ Pi 4, 5 A Pi 5)</td><td>~$8–15</td></tr>
                 </tbody>
               </table>
             </div>
           </article>
 
           <article class="card">
-            <h3>Lighting, Cables &amp; Fasteners</h3>
+            <h3>Lighting, Hardware &amp; Filament</h3>
             <div class="table-wrap" style="margin-top:0.85rem;">
               <table>
-                <thead><tr><th>Part</th><th>Link / Spec</th></tr></thead>
+                <thead><tr><th>Part</th><th>Link / Spec</th><th>Est.</th></tr></thead>
                 <tbody>
-                  <tr><td>ESP32-C3 SuperMini</td><td><a href="https://www.amazon.com/dp/B0FB39SRR6" target="_blank" rel="noopener" style="color:var(--accent);">amazon.com/dp/B0FB39SRR6</a></td></tr>
-                  <tr><td>SN74AHCT125N (Level Shifter)</td><td><a href="https://www.amazon.com/dp/B0HFCFVQRD" target="_blank" rel="noopener" style="color:var(--accent);">amazon.com/dp/B0HFCFVQRD</a> <em>(recommended)</em></td></tr>
-                  <tr><td>109-LED WS2812B 7-Ring Matrix</td><td><code>132.08 mm</code> OD, 5 V, 4× M3 ears (<code>102 mm</code> sq)</td></tr>
-                  <tr><td>Passives &amp; Prototyping</td><td><code>330 Ω</code> resistor, <code>0.1 µF (104)</code> cap, optional <code>1000 µF</code> cap, mini breadboard/perfboard, Wago 5 V splices</td></tr>
-                  <tr><td>Cables</td><td>USB-A→C <strong>data</strong> cable, Pi USB power cable, right-angle 3.5 mm TRS cables, Dupont jumpers</td></tr>
-                  <tr><td>Hardware &amp; Filament</td><td>20× M3 heat-set inserts, M3 screws (incl. 2× M3×6 + 12 mm washers), zip ties, dark PLA/PETG + translucent white PETG</td></tr>
+                  <tr><td>ESP32-C3 SuperMini</td><td><a href="https://www.amazon.com/dp/B0FB39SRR6" target="_blank" rel="noopener" style="color:var(--accent);">amazon.com/dp/B0FB39SRR6</a></td><td>~$6–12</td></tr>
+                  <tr><td>SN74AHCT125N Shifter</td><td><a href="https://www.amazon.com/dp/B0HFCFVQRD" target="_blank" rel="noopener" style="color:var(--accent);">amazon.com/dp/B0HFCFVQRD</a> <em>(rec.)</em></td><td>~$5–10</td></tr>
+                  <tr><td>Breadboard &amp; Jumpers</td><td><a href="https://www.amazon.com/dp/B09YXQJMTG" target="_blank" rel="noopener" style="color:var(--accent);">amazon.com/dp/B09YXQJMTG</a></td><td>~$6–10</td></tr>
+                  <tr><td>330 Ω Resistor (pack)</td><td><a href="https://www.amazon.com/dp/B0HMVPV892" target="_blank" rel="noopener" style="color:var(--accent);">amazon.com/dp/B0HMVPV892</a></td><td>~$5–8</td></tr>
+                  <tr><td>109-LED WS2812B Matrix</td><td><code>132.08 mm</code> OD, 5 V, 4× M3 ears (<code>102 mm</code> sq)</td><td>~$15–25</td></tr>
+                  <tr><td>Caps, Cables &amp; Splices</td><td><code>0.1 µF</code> + <code>1000 µF</code> caps, USB-A→C <strong>data</strong> cable, Pi power cable, Wago splices</td><td>~$19–35</td></tr>
+                  <tr><td>Fasteners &amp; Filament</td><td>20× M3 inserts/screws, zip ties, <strong>Black PETG</strong> + <strong>Translucent White PETG</strong></td><td>~$49–72</td></tr>
                 </tbody>
               </table>
             </div>
           </article>
         </div>
+        <p style="margin:0.85rem 0 0; color:var(--muted); font-size:0.84rem;"><em>Estimates are approximate USD retail ranges as of late 2026 and exclude shipping/tax and optional USB audio DAC (~$8–$12).</em></p>
       </div>
     </section>
 
