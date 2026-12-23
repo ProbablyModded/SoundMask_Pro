@@ -8,7 +8,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from app.auth import login_required
 from app.lights import normalize_light_color
 from app.models import SoundMixLayer
-from app.timezones import validate_timezone_name
+from app.timezones import timezone_dropdown_options, validate_timezone_name
 
 router = APIRouter(prefix="/welcome")
 
@@ -125,6 +125,9 @@ async def welcome_page(request: Request) -> HTMLResponse:
     sound_preview_ids = {
         sound.display_name: sound.id for sound in db.list_sounds()
     }
+    timezone_options, selected_timezone = timezone_dropdown_options(
+        settings.get("timezone_name")
+    )
     return request.app.state.templates.TemplateResponse(
         request,
         "welcome.html",
@@ -134,6 +137,8 @@ async def welcome_page(request: Request) -> HTMLResponse:
             "sound_moods": SOUND_MOODS,
             "led_themes": LED_THEMES,
             "sound_preview_ids": sound_preview_ids,
+            "timezone_options": timezone_options,
+            "selected_timezone": selected_timezone,
         },
     )
 
@@ -205,9 +210,6 @@ def welcome_complete(
         cleaned_ics = ics_url.strip()
         if cleaned_ics:
             db.add_ics_feed("Office Calendar", cleaned_ics)
-    elif trigger_choice == "google":
-        db.set_setting("calendar_source", "google")
-        db.set_setting("trigger_mode", "freebusy")
     else:
         db.set_setting("trigger_mode", "fake")
 
@@ -228,8 +230,6 @@ def welcome_complete(
     db.set_setting("onboarding_completed", True)
 
     request.app.state.scheduler.sync_cycle()
-    if trigger_choice == "google":
-        return RedirectResponse(url="/calendar", status_code=303)
     return RedirectResponse(url="/", status_code=303)
 
 

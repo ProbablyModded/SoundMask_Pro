@@ -7,6 +7,54 @@ from app.display import format_time_label
 from tzlocal import get_localzone_name
 
 SYSTEM_TIMEZONE = "system"
+DEFAULT_TIMEZONE = "America/New_York"
+
+TIMEZONE_OPTIONS: list[tuple[str, str]] = [
+    ("America/New_York", "Eastern Time — New York"),
+    ("America/Chicago", "Central Time — Chicago"),
+    ("America/Denver", "Mountain Time — Denver"),
+    ("America/Phoenix", "Arizona — Phoenix (no DST)"),
+    ("America/Los_Angeles", "Pacific Time — Los Angeles"),
+    ("America/Anchorage", "Alaska — Anchorage"),
+    ("Pacific/Honolulu", "Hawaii — Honolulu"),
+    ("America/Toronto", "Eastern Time — Toronto"),
+    ("America/Halifax", "Atlantic Time — Halifax"),
+    ("America/St_Johns", "Newfoundland — St. John's"),
+    ("America/Vancouver", "Pacific Time — Vancouver"),
+    ("America/Mexico_City", "Central Time — Mexico City"),
+    ("America/Sao_Paulo", "Brazil — São Paulo"),
+    ("Europe/London", "UK — London"),
+    ("Europe/Dublin", "Ireland — Dublin"),
+    ("Europe/Paris", "Central Europe — Paris"),
+    ("Europe/Berlin", "Central Europe — Berlin"),
+    ("Europe/Madrid", "Central Europe — Madrid"),
+    ("Europe/Rome", "Central Europe — Rome"),
+    ("Europe/Amsterdam", "Central Europe — Amsterdam"),
+    ("Europe/Stockholm", "Central Europe — Stockholm"),
+    ("Europe/Athens", "Eastern Europe — Athens"),
+    ("Africa/Johannesburg", "South Africa — Johannesburg"),
+    ("Asia/Dubai", "Gulf — Dubai"),
+    ("Asia/Kolkata", "India — Kolkata"),
+    ("Asia/Singapore", "Singapore"),
+    ("Asia/Hong_Kong", "Hong Kong"),
+    ("Asia/Tokyo", "Japan — Tokyo"),
+    ("Asia/Seoul", "Korea — Seoul"),
+    ("Australia/Perth", "Western Australia — Perth"),
+    ("Australia/Sydney", "Eastern Australia — Sydney"),
+    ("Pacific/Auckland", "New Zealand — Auckland"),
+    ("UTC", "UTC (Coordinated Universal Time)"),
+]
+
+
+def timezone_dropdown_options(current_value: str | None) -> tuple[list[tuple[str, str]], str]:
+    """Return (options, selected_tz) defaulting to America/New_York when unset or 'system'."""
+    normalized = normalize_timezone_name(current_value)
+    selected = DEFAULT_TIMEZONE if normalized == SYSTEM_TIMEZONE else normalized
+    options = list(TIMEZONE_OPTIONS)
+    known = {tz_id for tz_id, _label in options}
+    if selected not in known:
+        options.insert(0, (selected, selected))
+    return options, selected
 
 
 def system_timezone_name() -> str:

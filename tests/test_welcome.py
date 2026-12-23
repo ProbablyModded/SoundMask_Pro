@@ -242,6 +242,9 @@ def test_onboarding_default_and_setup_login_redirects(tmp_path: Path, loaded_mai
     assert welcome_resp.status_code == 200
     assert 'class="faceplate-unit wizard-mini-fp"' in welcome_resp.text
     assert "Let's make SoundMask yours." in welcome_resp.text
+    assert '<select name="timezone_name">' in welcome_resp.text
+    assert '<option value="America/New_York" selected>' in welcome_resp.text
+    assert 'value="google"' not in welcome_resp.text
     assert "/static/style.css?v=" in welcome_resp.text
     assert "/static/app.js?v=" in welcome_resp.text
 
@@ -321,7 +324,7 @@ def test_welcome_complete_persists_ics_and_v4_lights(tmp_path: Path, loaded_main
     assert "New here? Finish setup in ~2 minutes" not in home_resp.text
 
 
-def test_welcome_complete_google_redirects_to_calendar(tmp_path: Path, loaded_main_module, monkeypatch) -> None:
+def test_welcome_complete_ignores_removed_google_choice(tmp_path: Path, loaded_main_module, monkeypatch) -> None:
     client, db, sched = _make_client(tmp_path, loaded_main_module, monkeypatch)
     _setup_account(client)
 
@@ -338,7 +341,7 @@ def test_welcome_complete_google_redirects_to_calendar(tmp_path: Path, loaded_ma
         },
     )
     assert resp.status_code == 303
-    assert resp.headers["location"] == "/calendar"
+    assert resp.headers["location"] == "/"
     assert sched.sync_calls == 1
 
     settings = db.get_settings()
@@ -350,13 +353,24 @@ def test_welcome_complete_google_redirects_to_calendar(tmp_path: Path, loaded_ma
     assert settings["noise_gen_type"] == "pink"
     assert settings["start_buffer_minutes"] == 0
     assert settings["end_buffer_minutes"] == 0
-    assert settings["calendar_source"] == "google"
-    assert settings["trigger_mode"] == "freebusy"
+    assert settings["calendar_source"] == "ics"
+    assert settings["trigger_mode"] == "fake"
     assert settings["lights_enabled"] is False
     assert settings["lights_session_color"].lower() == "#2d9bf0"
     assert settings["lights_session_effect"] == "solid"
     assert settings["end_warning_enabled"] is False
     assert settings["end_warning_chime_enabled"] is False
+
+
+def test_calendar_page_hides_unconfigured_google_signin(tmp_path: Path, loaded_main_module, monkeypatch) -> None:
+    client, db, _sched = _make_client(tmp_path, loaded_main_module, monkeypatch)
+    _setup_account(client)
+    db.set_setting("calendar_source", "google")
+
+    cal_resp = client.get("/calendar")
+    assert cal_resp.status_code == 200
+    assert "/calendar/oauth/start" not in cal_resp.text
+    assert "Secret address in iCal format" in cal_resp.text
 
 
 def test_welcome_skip_marks_completed_and_redirects_home(tmp_path: Path, loaded_main_module, monkeypatch) -> None:

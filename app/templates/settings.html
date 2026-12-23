@@ -43,20 +43,12 @@
           </label>
           <label>
             Timezone
-            <input
-              type="text"
-              name="timezone_name"
-              list="common-timezone-options"
-              value="{% if settings.timezone_name != 'system' %}{{ settings.timezone_name }}{% endif %}"
-              placeholder="Auto ({{ timezone_info.system_name }})"
-              spellcheck="false"
-              autocomplete="off"
-            />
-            <datalist id="common-timezone-options">
-              {% for tz in common_timezones %}
-              <option value="{{ tz }}"></option>
+            <select name="timezone_name">
+              {% for tz_id, tz_label in timezone_options %}
+              <option value="{{ tz_id }}" {% if selected_timezone == tz_id %}selected{% endif %}>{{ tz_label }}</option>
               {% endfor %}
-            </datalist>
+              <option value="system" {% if settings.timezone_name == 'system' %}disabled hidden{% endif %}>System auto ({{ timezone_info.system_name }})</option>
+            </select>
           </label>
           <label>
             Start early (min)

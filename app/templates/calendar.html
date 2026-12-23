@@ -6,7 +6,7 @@
     <div>
       <p class="eyebrow">Calendar Sync</p>
       <h1>Event source &amp; matching</h1>
-      <p class="muted">Connect Google Calendar or an <code>.ics</code> feed/file. Only minimal timestamps and hashes are cached locally.</p>
+      <p class="muted">Connect an <code>.ics</code> or <code>webcal://</code> calendar feed (works with Google Calendar's secret iCal link, Apple, Outlook, and SimplePractice). Only minimal timestamps and hashes are cached locally.</p>
     </div>
     <span class="status-pill{% if status.last_sync_ok %} ok{% else %} neutral{% endif %}">{{ status.last_sync_message }}</span>
   </div>
@@ -20,13 +20,15 @@
   </section>
   {% endif %}
 
+  {% set google_available = oauth_configured or connected_account %}
+  {% if google_available %}
   <form action="/calendar/source" method="post" class="stack" id="calendar-source-form">
     <div class="button-row" style="align-items: stretch;">
       <label class="radio-card">
         <input type="radio" name="calendar_source" value="google" {% if settings.calendar_source == 'google' %}checked{% endif %} />
         <span class="radio-card-copy">
           <strong>Google Calendar API</strong>
-          <span>Read-only OAuth with free/busy or title match rules</span>
+          <span>Read-only OAuth (using your local <code>client_secret.json</code>)</span>
         </span>
       </label>
       <label class="radio-card">
@@ -38,14 +40,15 @@
       </label>
     </div>
   </form>
+  {% endif %}
   <div class="button-row">
-    <button type="submit" form="calendar-source-form">Save Source</button>
+    {% if google_available %}<button type="submit" form="calendar-source-form">Save Source</button>{% endif %}
     <form action="/calendar/sync-test" method="post"><button type="submit" class="secondary">Test Sync</button></form>
     <a class="button-link secondary" href="/calendar-view">View Week Grid</a>
   </div>
 </section>
 
-{% if settings.calendar_source == 'google' %}
+{% if settings.calendar_source == 'google' and google_available %}
 <section class="grid-two">
   <article class="panel stack">
     <div class="section-heading">
@@ -130,6 +133,7 @@
         Feed location
         <input type="text" name="location" placeholder="https://example.com/calendar.ics" required />
       </label>
+      <p class="muted small-text" style="margin: 0;">Using Google Calendar? Copy its <strong>Secret address in iCal format</strong> from <em>Settings &rarr; Integrate calendar</em> and paste it below—no Google Cloud setup needed.</p>
       <div><button type="submit">Add .ics Feed</button></div>
     </form>
   </article>

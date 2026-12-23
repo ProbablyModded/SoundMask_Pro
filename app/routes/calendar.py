@@ -43,8 +43,10 @@ async def update_calendar_source(
     request: Request,
     calendar_source: str = Form(...),
 ) -> RedirectResponse:
-    if calendar_source not in {"google", "ics"}:
-        calendar_source = "google"
+    client = request.app.state.calendar_client
+    has_google = client.oauth_configured() or request.app.state.db.get_calendar_account() is not None
+    if calendar_source != "google" or not has_google:
+        calendar_source = "ics"
     request.app.state.db.set_setting("calendar_source", calendar_source)
     request.app.state.scheduler.sync_cycle()
     return RedirectResponse(url="/calendar", status_code=303)

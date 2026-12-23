@@ -1381,7 +1381,6 @@ document.addEventListener("DOMContentLoaded", () => {
     const steps = Array.from(wizard.querySelectorAll("[data-wizard-step]"));
     const dots = Array.from(wizard.querySelectorAll("[data-wizard-dot]"));
     const progressFill = wizard.querySelector("[data-wizard-progress]");
-    const tzInput = wizard.querySelector("[data-wizard-tz]");
     const volSlider = wizard.querySelector("[data-wizard-vol]");
     const volOut = wizard.querySelector("[data-wizard-vol-out]");
     const icsBox = wizard.querySelector("[data-wizard-ics-box]");
@@ -1390,14 +1389,6 @@ document.addEventListener("DOMContentLoaded", () => {
     const ledColorInput = wizard.querySelector("[data-wizard-led-color]");
     const ledEffectInput = wizard.querySelector("[data-wizard-led-effect]");
     let currentStep = 0;
-
-    // Auto-detect browser timezone if left empty
-    if (tzInput instanceof HTMLInputElement && !tzInput.value.trim()) {
-      try {
-        const detected = Intl.DateTimeFormat().resolvedOptions().timeZone;
-        if (detected) tzInput.value = detected;
-      } catch (_err) {}
-    }
 
     let activeAuditionAudios = [];
     let activeAuditionCtx = null;

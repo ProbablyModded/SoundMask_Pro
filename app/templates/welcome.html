@@ -71,7 +71,11 @@
           <div class="wizard-inline-fields">
             <label>
               Time zone
-              <input type="text" name="timezone_name" value="{{ '' if settings.timezone_name == 'system' else settings.timezone_name }}" placeholder="Auto-detected" data-wizard-tz />
+              <select name="timezone_name">
+                {% for tz_id, tz_label in timezone_options %}
+                <option value="{{ tz_id }}" {% if selected_timezone == tz_id %}selected{% endif %}>{{ tz_label }}</option>
+                {% endfor %}
+              </select>
             </label>
             <label>
               Active from
@@ -144,7 +148,7 @@
           <h2>How should SoundMask know when to turn on?</h2>
           <p class="wizard-lead">Start with test mode if you'd like to explore first—connecting a calendar takes a minute anytime.</p>
 
-          <div class="wizard-choice-grid wizard-choice-3">
+          <div class="wizard-choice-grid">
             <label class="wizard-choice">
               <input type="radio" name="trigger_choice" value="fake" checked data-wizard-trigger data-summary-trigger="Test Mode (try first)" />
               <span class="wizard-choice-body">
@@ -157,15 +161,7 @@
               <input type="radio" name="trigger_choice" value="ics" data-wizard-trigger data-summary-trigger="Calendar link (.ics)" />
               <span class="wizard-choice-body">
                 <strong>Calendar Link (<code>.ics</code>)</strong>
-                <span>Works with Apple, Outlook, SimplePractice &amp; Google</span>
-              </span>
-              <span class="wizard-check" aria-hidden="true">✓</span>
-            </label>
-            <label class="wizard-choice">
-              <input type="radio" name="trigger_choice" value="google" data-wizard-trigger data-summary-trigger="Google Calendar" />
-              <span class="wizard-choice-body">
-                <strong>Google Calendar</strong>
-                <span>We'll take you right to the sign-in button after setup</span>
+                <span>Works with Google Calendar (secret iCal link), Apple, Outlook &amp; SimplePractice</span>
               </span>
               <span class="wizard-check" aria-hidden="true">✓</span>
             </label>

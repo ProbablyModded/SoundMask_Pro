@@ -24,12 +24,12 @@ from app.audio_profiles import (
     DEFAULT_SOUND_PROFILE_ID,
     DEFAULT_SPEAKER_PROFILE_ID,
 )
-from app.timezones import SYSTEM_TIMEZONE
+from app.timezones import DEFAULT_TIMEZONE
 
 
 DEFAULT_SETTINGS: dict[str, Any] = {
     "trigger_mode": "fake",
-    "calendar_source": "google",
+    "calendar_source": "ics",
     "calendar_sync_interval_seconds": 60,
     "calendar_view_start_hour": 7,
     "calendar_view_end_hour": 21,
@@ -40,7 +40,7 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "active_hours_enabled": True,
     "active_hours_start": "07:00",
     "active_hours_end": "21:00",
-    "timezone_name": SYSTEM_TIMEZONE,
+    "timezone_name": DEFAULT_TIMEZONE,
     "volume_percent": DEFAULT_VOLUME_PERCENT,
     "audio_output_device": "auto",
     "sound_profile_id": DEFAULT_SOUND_PROFILE_ID,

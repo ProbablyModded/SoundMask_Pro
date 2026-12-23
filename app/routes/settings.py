@@ -16,7 +16,7 @@ from app.audio_profiles import (
 from app.auth import login_required
 from app.network_config import load_status as load_network_status
 from app.network_config import request_port_change
-from app.timezones import timezone_context, validate_timezone_name
+from app.timezones import timezone_context, timezone_dropdown_options, validate_timezone_name
 
 router = APIRouter(prefix="/settings")
 
@@ -64,21 +64,6 @@ def _optional_float_field(
 
 
 VALID_TRIGGER_MODES = {"freebusy", "title_match", "fake"}
-COMMON_TIMEZONES = [
-    "America/New_York",
-    "America/Chicago",
-    "America/Denver",
-    "America/Los_Angeles",
-    "America/Phoenix",
-    "America/Anchorage",
-    "Pacific/Honolulu",
-    "Europe/London",
-    "Europe/Paris",
-    "Europe/Berlin",
-    "Asia/Tokyo",
-    "Australia/Sydney",
-    "UTC",
-]
 
 
 def _sound_profile_payload(profile) -> dict[str, object]:
@@ -121,10 +106,15 @@ def _settings_context(
     effective_audio_profile = audio_profiles.resolve(settings)
     sound_profiles = audio_profiles.list_sound_profiles()
     speaker_profiles = audio_profiles.list_speaker_profiles()
+    timezone_options, selected_timezone = timezone_dropdown_options(
+        settings.get("timezone_name")
+    )
     return {
         "settings": settings,
         "settings_error": settings_error,
         "timezone_info": timezone_context(settings.get("timezone_name")),
+        "timezone_options": timezone_options,
+        "selected_timezone": selected_timezone,
         "max_volume_percent": MAX_MPV_VOLUME_PERCENT,
         "audio_diagnostics": audio_diagnostics,
         "audio_output_devices": audio_diagnostics.get("output_devices", []),
@@ -140,7 +130,6 @@ def _settings_context(
             profile.id: _speaker_profile_payload(profile)
             for profile in speaker_profiles
         },
-        "common_timezones": COMMON_TIMEZONES,
         "advanced_eq_placeholder": ADVANCED_EQ_PLACEHOLDER,
         "settings_message": request.session.pop("settings_message", None),
         "network_supported": config.is_production,
