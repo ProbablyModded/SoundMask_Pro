@@ -107,6 +107,10 @@
   box-sizing: border-box;
 }
 
+[hidden] {
+  display: none !important;
+}
+
 html {
   min-height: 100%;
   font-family: var(--font-sans);
@@ -3449,6 +3453,8 @@ input[type="range"].boost-active {
 
 .wizard-choice input {
   position: absolute;
+  width: auto;
+  min-height: 0;
   opacity: 0;
   pointer-events: none;
 }
@@ -3514,6 +3520,7 @@ input[type="range"].boost-active {
   align-items: center;
   justify-content: center;
   gap: 0.45rem;
+  width: fit-content;
   min-height: 32px;
   padding: 0.28rem 0.78rem;
   border-radius: 999px;
@@ -3608,7 +3615,7 @@ input[type="range"].boost-active {
   cursor: pointer;
 }
 
-.wizard-pill input { position: absolute; opacity: 0; pointer-events: none; }
+.wizard-pill input { position: absolute; width: auto; min-height: 0; opacity: 0; pointer-events: none; }
 .wizard-pill:has(input:checked) { border-color: #64d2ff; background: rgba(100, 210, 255, 0.14); color: #ffffff; }
 
 .wizard-lights-layout {
@@ -3654,7 +3661,7 @@ input[type="range"].boost-active {
   cursor: pointer;
 }
 
-.wizard-swatch input { position: absolute; opacity: 0; pointer-events: none; }
+.wizard-swatch input { position: absolute; width: auto; min-height: 0; opacity: 0; pointer-events: none; }
 .wizard-swatch:has(input:checked) { border-color: #64d2ff; background: rgba(100, 210, 255, 0.12); color: #ffffff; }
 
 .wizard-chime-row {

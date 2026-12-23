@@ -8,8 +8,8 @@
     <link rel="manifest" href="/manifest.webmanifest" />
     <meta name="theme-color" content="#080c13" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <link rel="stylesheet" href="{{ url_for('static', path='/style.css') }}" />
-    <script defer src="{{ url_for('static', path='/app.js') }}"></script>
+    <link rel="stylesheet" href="{{ url_for('static', path='/style.css') }}?v={{ asset_version }}" />
+    <script defer src="{{ url_for('static', path='/app.js') }}?v={{ asset_version }}"></script>
   </head>
   <body class="kiosk-body" style="--state-accent: {{ console_accent_color }};" data-dashboard-root data-status-endpoint="/actions/status">
     <div class="kiosk-shell" data-console-panel data-playing="{{ 'true' if status.state == 'playing' else 'false' }}" data-muted="{{ 'true' if status.muted else 'false' }}">

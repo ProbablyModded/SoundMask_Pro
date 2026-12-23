@@ -242,6 +242,13 @@ def test_onboarding_default_and_setup_login_redirects(tmp_path: Path, loaded_mai
     assert welcome_resp.status_code == 200
     assert 'class="faceplate-unit wizard-mini-fp"' in welcome_resp.text
     assert "Let's make SoundMask yours." in welcome_resp.text
+    assert "/static/style.css?v=" in welcome_resp.text
+    assert "/static/app.js?v=" in welcome_resp.text
+
+    sw_resp = client.get("/sw.js")
+    assert sw_resp.status_code == 200
+    assert "soundmask-shell-v2" in sw_resp.text
+    assert sw_resp.headers.get("cache-control") == "no-cache"
 
     logout_resp = client.post("/logout")
     assert logout_resp.status_code == 303

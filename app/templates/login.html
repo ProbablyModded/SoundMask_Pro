@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{% if setup_mode %}Create Admin Password{% else %}Sign In{% endif %} | SoundMask</title>
     <link rel="icon" type="image/svg+xml" href="{{ url_for('static', path='/favicon.svg') }}" />
-    <link rel="stylesheet" href="{{ url_for('static', path='/style.css') }}" />
+    <link rel="stylesheet" href="{{ url_for('static', path='/style.css') }}?v={{ asset_version }}" />
   </head>
   <body class="auth-page">
     <main class="auth-card">

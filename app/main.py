@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import logging
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -42,12 +43,22 @@ from app.scheduler import SoundMaskScheduler
 from app.sound_mixer import SoundMixManager
 
 
+def _compute_asset_version(static_dir: Path) -> str:
+    digest = hashlib.sha256()
+    for name in ("style.css", "app.js"):
+        asset_path = static_dir / name
+        if asset_path.is_file():
+            digest.update(asset_path.read_bytes())
+    return digest.hexdigest()[:10]
+
+
 APP_DIR = Path(__file__).resolve().parent
 config = get_config()
 ensure_app_dirs(config)
 configure_logging(config)
 templates = Jinja2Templates(directory=str(APP_DIR / "templates"))
 templates.env.globals["app_version"] = __version__
+templates.env.globals["asset_version"] = _compute_asset_version(APP_DIR / "static")
 templates.env.filters["date_label"] = format_date_label
 templates.env.filters["datetime_label"] = format_datetime_label
 templates.env.filters["time_label"] = format_time_label

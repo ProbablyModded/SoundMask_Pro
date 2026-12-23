@@ -1402,12 +1402,14 @@ document.addEventListener("DOMContentLoaded", () => {
     let activeAuditionAudios = [];
     let activeAuditionCtx = null;
     let activeAuditionSrc = null;
+    let activeAuditionGain = null;
     let activePreviewBtn = null;
 
     const stopWizardAudio = () => {
-      activeAuditionAudios.forEach((a) => { try { a.pause(); a.src = ""; } catch (_err) {} });
+      activeAuditionAudios.forEach(({ audio }) => { try { audio.pause(); audio.src = ""; } catch (_err) {} });
       activeAuditionAudios = [];
       if (activeAuditionSrc) { try { activeAuditionSrc.stop(); } catch (_err) {} activeAuditionSrc = null; }
+      activeAuditionGain = null;
       if (activePreviewBtn) {
         activePreviewBtn.classList.remove("is-playing");
         const lbl = activePreviewBtn.querySelector("[data-preview-label]");
@@ -1454,13 +1456,37 @@ document.addEventListener("DOMContentLoaded", () => {
 
     if (volSlider instanceof HTMLInputElement && volOut) {
       const syncVol = () => {
+        const vol = Number(volSlider.value || "60") / 100;
         volOut.textContent = `${volSlider.value}%`;
         const min = Number(volSlider.min || "0");
         const max = Number(volSlider.max || "100");
         volSlider.style.setProperty("--fill", `${((Number(volSlider.value) - min) / Math.max(1, max - min)) * 100}%`);
+        activeAuditionAudios.forEach(({ audio, pct }) => {
+          audio.volume = Math.max(0.05, Math.min(1, (pct / 100) * vol));
+        });
+        if (activeAuditionGain && activeAuditionCtx) {
+          activeAuditionGain.gain.setValueAtTime(
+            Math.max(0.05, Math.min(0.6, vol * 0.55)),
+            activeAuditionCtx.currentTime,
+          );
+        }
       };
       volSlider.addEventListener("input", syncVol);
       syncVol();
+    }
+
+    const wizardForm = wizard.querySelector("[data-wizard-form]");
+    if (wizardForm instanceof HTMLFormElement) {
+      wizardForm.addEventListener("keydown", (event) => {
+        if (
+          event.key === "Enter"
+          && currentStep < steps.length - 1
+          && event.target instanceof HTMLInputElement
+        ) {
+          event.preventDefault();
+          showStep(currentStep + 1);
+        }
+      });
     }
 
     wizard.querySelectorAll("[data-wizard-trigger]").forEach((radio) => {
@@ -1527,16 +1553,18 @@ document.addEventListener("DOMContentLoaded", () => {
             gain.connect(activeAuditionCtx.destination);
             src.start();
             activeAuditionSrc = src;
+            activeAuditionGain = gain;
           }
         } else {
           urlsRaw.split(",").forEach((entry) => {
             const [url, pct] = entry.split(":");
             if (!url) return;
+            const weight = Number(pct || "100");
             const audio = new Audio(url);
             audio.loop = true;
-            audio.volume = Math.max(0.05, Math.min(1, (Number(pct || "100") / 100) * vol));
+            audio.volume = Math.max(0.05, Math.min(1, (weight / 100) * vol));
             audio.play().catch(() => {});
-            activeAuditionAudios.push(audio);
+            activeAuditionAudios.push({ audio, pct: weight });
           });
         }
 

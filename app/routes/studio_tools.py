@@ -32,20 +32,34 @@ from app.timezones import localize_datetime
 
 router = APIRouter()
 
-SW_JS = """const CACHE_NAME = 'soundmask-shell-v1';
-const SHELL_ASSETS = ['/static/style.css', '/static/app.js', '/static/favicon.svg', '/static/soundmask-logo.svg'];
+SW_JS = """const CACHE_NAME = 'soundmask-shell-v2';
+const SHELL_ASSETS = ['/static/favicon.svg', '/static/soundmask-logo.svg'];
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(SHELL_ASSETS)).catch(() => {}));
   self.skipWaiting();
 });
 self.addEventListener('activate', (event) => {
-  event.waitUntil(self.clients.claim());
+  event.waitUntil(
+    caches.keys()
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim())
+  );
 });
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
   if (url.pathname.startsWith('/static/')) {
-    event.respondWith(caches.match(event.request).then((cached) => cached || fetch(event.request)));
+    event.respondWith(
+      fetch(event.request)
+        .then((response) => {
+          if (response && response.ok) {
+            const copy = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy)).catch(() => {});
+          }
+          return response;
+        })
+        .catch(() => caches.match(event.request))
+    );
   }
 });
 """
@@ -78,7 +92,11 @@ async def web_manifest() -> JSONResponse:
 
 @router.get("/sw.js")
 async def service_worker() -> PlainTextResponse:
-    return PlainTextResponse(SW_JS, media_type="application/javascript")
+    return PlainTextResponse(
+        SW_JS,
+        media_type="application/javascript",
+        headers={"Cache-Control": "no-cache"},
+    )
 
 
 @router.get("/kiosk", response_class=HTMLResponse)
