@@ -64,7 +64,7 @@
   --surface-hover: #ffffff;
   --well: #f1f5fa;
   --well-border: rgba(30, 58, 95, 0.12);
-  --sidebar-bg: #151e2d;
+  --sidebar-bg: rgba(248, 250, 253, 0.94);
   --line: rgba(28, 52, 84, 0.12);
   --line-strong: rgba(28, 52, 84, 0.22);
   --highlight: rgba(255, 255, 255, 0.85);
@@ -218,7 +218,9 @@ a {
 .brand-logo-wrap {
   width: 122px;
   color: #8ad8ff;
-  filter: drop-shadow(0 0 10px rgba(100, 210, 255, 0.36));
+  filter:
+    drop-shadow(0 0 8px rgba(100, 210, 255, 0.62))
+    drop-shadow(0 0 20px rgba(56, 189, 248, 0.34));
   flex-shrink: 0;
 }
 
@@ -482,6 +484,126 @@ a {
   color: #fca5a5;
   background: rgba(248, 113, 113, 0.10);
   border-color: rgba(248, 113, 113, 0.18);
+}
+
+/* Daylight Mode Sidebar / Menu */
+[data-theme="light"] .sidebar {
+  color: var(--text);
+  background:
+    radial-gradient(360px 220px at 50% -10%, rgba(2, 132, 199, 0.10), transparent 72%),
+    var(--sidebar-bg);
+  border-right-color: var(--line);
+  border-bottom-color: var(--line);
+}
+
+[data-theme="light"] .brand-card {
+  border-color: var(--line-strong);
+  background:
+    radial-gradient(circle at 50% 45%, rgba(2, 132, 199, 0.08), transparent 68%),
+    linear-gradient(180deg, #ffffff, #f3f7fc);
+  box-shadow:
+    inset 0 1px 0 #ffffff,
+    0 6px 18px rgba(17, 29, 46, 0.06);
+}
+
+[data-theme="light"] .brand-card:hover {
+  border-color: rgba(2, 132, 199, 0.36);
+}
+
+[data-theme="light"] .brand-logo-wrap {
+  color: #0284c7;
+  filter:
+    drop-shadow(0 0 7px rgba(14, 165, 233, 0.50))
+    drop-shadow(0 0 16px rgba(56, 189, 248, 0.28));
+}
+
+[data-theme="light"] .sidebar .logo-wordmark {
+  fill: #132238;
+}
+
+[data-theme="light"] .sidebar-version {
+  border-color: var(--line-strong);
+  background: #edf2f8;
+  color: var(--text-secondary);
+}
+
+[data-theme="light"] .sidebar-status-chip {
+  border-color: var(--line);
+  background: #ffffff;
+  color: var(--text-secondary);
+}
+
+[data-theme="light"] .sidebar-summary {
+  border-color: var(--line-strong);
+  background: #ffffff;
+  color: var(--text);
+}
+
+[data-theme="light"] .nav-group-label {
+  color: var(--muted);
+}
+
+[data-theme="light"] .nav-link {
+  color: var(--text-secondary);
+}
+
+[data-theme="light"] .nav-link:hover {
+  background: rgba(17, 29, 46, 0.05);
+  color: var(--text);
+}
+
+[data-theme="light"] .nav-link.active {
+  background: linear-gradient(90deg, rgba(2, 132, 199, 0.13), rgba(2, 132, 199, 0.04));
+  border-color: rgba(2, 132, 199, 0.24);
+  color: var(--accent-deep);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+
+[data-theme="light"] .nav-link.active::before {
+  background: #0284c7;
+  box-shadow: 0 0 10px rgba(2, 132, 199, 0.35);
+}
+
+[data-theme="light"] .nav-link.active svg {
+  color: #0284c7;
+}
+
+[data-theme="light"] .nav-more-drawer,
+[data-theme="light"] .sidebar-footer {
+  border-top-color: var(--line);
+}
+
+[data-theme="light"] .nav-more-summary {
+  color: var(--muted);
+}
+
+[data-theme="light"] .nav-more-summary:hover {
+  color: var(--text);
+  background: rgba(17, 29, 46, 0.045);
+}
+
+[data-theme="light"] .sidebar-utility-btn {
+  border-color: var(--line-strong);
+  background: #ffffff;
+  color: var(--text-secondary);
+}
+
+[data-theme="light"] .sidebar-utility-btn:hover {
+  background: #f1f6fc;
+  border-color: rgba(2, 132, 199, 0.32);
+  color: var(--text);
+}
+
+[data-theme="light"] .sidebar-utility-btn.ghost-logout {
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+}
+
+[data-theme="light"] .sidebar-utility-btn.ghost-logout:hover {
+  color: #b91c1c;
+  background: rgba(220, 38, 38, 0.08);
+  border-color: rgba(220, 38, 38, 0.20);
 }
 
 /* ==========================================================================
@@ -2712,7 +2834,9 @@ input[type="range"].boost-active {
   width: 170px;
   margin: 0 auto 1.35rem;
   color: #7dd3fc;
-  filter: drop-shadow(0 0 18px rgba(100, 210, 255, 0.44));
+  filter:
+    drop-shadow(0 0 10px rgba(100, 210, 255, 0.62))
+    drop-shadow(0 0 28px rgba(56, 189, 248, 0.36));
 }
 
 .auth-card h1 {
@@ -3311,7 +3435,9 @@ input[type="range"].boost-active {
 .wizard-brand-mini {
   width: 92px;
   color: #7dd3fc;
-  filter: drop-shadow(0 0 10px rgba(100, 210, 255, 0.35));
+  filter:
+    drop-shadow(0 0 8px rgba(100, 210, 255, 0.58))
+    drop-shadow(0 0 18px rgba(56, 189, 248, 0.30));
 }
 
 .wizard-brand-mini .logo-wordmark,
@@ -3412,7 +3538,9 @@ input[type="range"].boost-active {
 .wizard-hero-logo {
   width: 112px;
   color: #7dd3fc;
-  filter: drop-shadow(0 0 14px rgba(100, 210, 255, 0.55));
+  filter:
+    drop-shadow(0 0 12px rgba(100, 210, 255, 0.72))
+    drop-shadow(0 0 28px rgba(56, 189, 248, 0.40));
 }
 
 .wizard-promise-row {
