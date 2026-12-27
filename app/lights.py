@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from contextlib import nullcontext
 import json
 import logging
 import shlex
@@ -381,7 +382,7 @@ class LightFirmwareManager:
         *,
         sketch_dir: Path | None = None,
         data_dir: Path | None = None,
-        fqbn: str = "esp32:esp32:esp32c3",
+        fqbn: str = "esp32:esp32:esp32c3:CDCOnBoot=cdc",
     ) -> None:
         self._explicit_sketch_dir = sketch_dir is not None
         self.sketch_dir = sketch_dir or _default_sketch_dir()
@@ -594,18 +595,24 @@ class LightFirmwareManager:
                 str(self.sketch_dir),
             ]
 
+            logger.info("Starting ESP32-C3 compile (%s) for %s.", self.fqbn, resolved_port)
             compile_result = self._run(compile_command)
             if compile_result.returncode != 0:
+                logger.warning("ESP32-C3 compile failed:\n%s", compile_result.output)
                 self._remember_failure(
                     "ESP32-C3 compile failed. Click 'Install Flashing Tools' below to install/repair the ESP32 core and libraries.",
                     log_output=compile_result.output,
                 )
                 return {"ok": False, "message": self._last_message}
 
-            upload_result = self._run(upload_command)
+            controller_lock = getattr(controller, "_lock", None) or nullcontext()
+            logger.info("Uploading ESP32-C3 firmware to %s.", resolved_port)
+            with controller_lock:
+                upload_result = self._run(upload_command)
             if upload_result.returncode != 0:
+                logger.warning("ESP32-C3 upload failed on %s:\n%s", resolved_port, upload_result.output)
                 self._remember_failure(
-                    f"ESP32-C3 upload failed on {resolved_port}. Hold BOOT if needed and try again.",
+                    f"ESP32-C3 upload failed on {resolved_port}. Hold BOOT, tap RST, release BOOT, and try again.",
                     log_output="\n\n".join(
                         part
                         for part in [compile_result.output, upload_result.output]
@@ -613,6 +620,10 @@ class LightFirmwareManager:
                     ),
                 )
                 return {"ok": False, "message": self._last_message}
+
+            if hasattr(controller, "_last_payload"):
+                controller._last_payload = None
+            logger.info("ESP32-C3 firmware flashed successfully on %s.", resolved_port)
 
             self._last_port = resolved_port
             self._last_error = None

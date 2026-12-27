@@ -142,7 +142,7 @@ def test_light_firmware_manager_compiles_and_uploads(monkeypatch) -> None:
             "/usr/local/bin/arduino-cli",
             "compile",
             "--fqbn",
-            "esp32:esp32:esp32c3",
+            "esp32:esp32:esp32c3:CDCOnBoot=cdc",
         ]
         assert commands[1][:6] == [
             "/usr/local/bin/arduino-cli",
@@ -150,7 +150,7 @@ def test_light_firmware_manager_compiles_and_uploads(monkeypatch) -> None:
             "-p",
             "/dev/ttyACM0",
             "--fqbn",
-            "esp32:esp32:esp32c3",
+            "esp32:esp32:esp32c3:CDCOnBoot=cdc",
         ]
 
 
