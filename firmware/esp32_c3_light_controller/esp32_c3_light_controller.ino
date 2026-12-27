@@ -97,9 +97,9 @@ void handleCommand(const String &line) {
     return;
   }
 
-  currentScene.scene = String((const char *)doc["scene"] | "idle");
-  currentScene.effect = String((const char *)doc["effect"] | "off");
-  currentScene.color = parseHexColor(String((const char *)doc["color"] | "#000000"));
+  currentScene.scene = String(doc["scene"] | "idle");
+  currentScene.effect = String(doc["effect"] | "off");
+  currentScene.color = parseHexColor(String(doc["color"] | "#000000"));
   currentScene.power = doc["power"] | false;
   currentScene.brightness = constrain((int)(doc["brightness"] | 0), 0, 100);
   currentScene.ledCount = constrain((int)(doc["led_count"] | DEFAULT_LED_COUNT), 1, 300);
