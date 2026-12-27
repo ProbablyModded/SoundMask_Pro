@@ -105,8 +105,7 @@ def test_check_for_updates_clears_request_and_reports_up_to_date(monkeypatch):
             ("rev-parse", "HEAD"): "abc123",
             ("rev-parse", "--abbrev-ref", "HEAD"): "main",
             ("remote", "get-url", "origin"): "https://github.com/nickhighland/SoundMask.git",
-            ("fetch", "--quiet", "origin", "main"): "",
-            ("rev-parse", "FETCH_HEAD"): "abc123",
+            ("ls-remote", "origin", "refs/heads/main"): "abc123\trefs/heads/main",
         }
 
         monkeypatch.setattr(
@@ -165,7 +164,7 @@ def test_check_for_updates_preserves_repo_details_on_fetch_failure(monkeypatch):
         }
 
         def fake_run_git(_config, *args):
-            if args == ("fetch", "--quiet", "origin", "main"):
+            if args == ("ls-remote", "origin", "refs/heads/main"):
                 raise RuntimeError("network unavailable")
             return responses[args]
 

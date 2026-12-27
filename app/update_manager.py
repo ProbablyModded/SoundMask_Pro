@@ -238,6 +238,50 @@ def _tracked_local_changes(config: AppConfig) -> str:
     )
 
 
+def _fetch_github_commit_summary(repo_url: str, commit_sha: str) -> str:
+    """Best-effort commit subject lookup via GitHub API (never writes to .git)."""
+    if not commit_sha:
+        return ""
+    cleaned = repo_url.strip().removesuffix(".git")
+    marker = "github.com/"
+    if marker not in cleaned:
+        return ""
+    slug = cleaned.split(marker, 1)[1].strip("/")
+    if slug.count("/") != 1:
+        return ""
+    try:
+        import urllib.request
+
+        req = urllib.request.Request(
+            f"https://api.github.com/repos/{slug}/commits/{commit_sha}",
+            headers={"Accept": "application/vnd.github+json", "User-Agent": "SoundMask-Pro"},
+        )
+        with urllib.request.urlopen(req, timeout=4) as resp:
+            if getattr(resp, "status", 200) != 200:
+                return ""
+            data = json.loads(resp.read().decode("utf-8"))
+        message = str(data.get("commit", {}).get("message") or "")
+        return message.splitlines()[0].strip() if message else ""
+    except Exception:
+        return ""
+
+
+def _remote_branch_commit(config: AppConfig) -> str:
+    output = _run_git(
+        config,
+        "ls-remote",
+        DEFAULT_REMOTE,
+        f"refs/heads/{DEFAULT_BRANCH}",
+    )
+    for line in output.splitlines():
+        parts = line.strip().split()
+        if parts:
+            return parts[0]
+    raise RuntimeError(
+        f"Could not find remote branch {DEFAULT_REMOTE}/{DEFAULT_BRANCH}."
+    )
+
+
 def check_for_updates(config: AppConfig) -> dict[str, Any]:
     clear_check_request(config)
     repo_path = app_root(config)
@@ -275,16 +319,11 @@ def check_for_updates(config: AppConfig) -> dict[str, Any]:
         current_commit = _run_git(config, "rev-parse", "HEAD")
         current_branch = _run_git(config, "rev-parse", "--abbrev-ref", "HEAD")
         repo_url = _run_git(config, "remote", "get-url", DEFAULT_REMOTE) or DEFAULT_REPO_URL
-        _run_git(config, "fetch", "--quiet", DEFAULT_REMOTE, DEFAULT_BRANCH)
-        latest_commit = _run_git(config, "rev-parse", "FETCH_HEAD")
+        latest_commit = _remote_branch_commit(config)
         update_available = current_commit != latest_commit
         latest_commit_summary = ""
-        try:
-            latest_commit_summary = _run_git(
-                config, "log", "-1", "--format=%s", "FETCH_HEAD"
-            )
-        except Exception:
-            latest_commit_summary = ""
+        if update_available:
+            latest_commit_summary = _fetch_github_commit_summary(repo_url, latest_commit)
         payload = {
             **base_payload,
             "repo_url": repo_url,
