@@ -2,11 +2,12 @@ from __future__ import annotations
 
 import json
 import logging
+import shlex
 import shutil
 import subprocess
 from datetime import datetime, timezone
 from pathlib import Path
-from threading import RLock
+from threading import RLock, Thread
 from typing import Any
 
 try:
@@ -364,6 +365,7 @@ class LightFirmwareManager:
         self,
         *,
         sketch_dir: Path | None = None,
+        data_dir: Path | None = None,
         fqbn: str = "esp32:esp32:esp32c3",
     ) -> None:
         self.sketch_dir = sketch_dir or (
@@ -371,13 +373,49 @@ class LightFirmwareManager:
             / "firmware"
             / "esp32_c3_light_controller"
         )
+        self.data_dir = Path(data_dir) if data_dir is not None else None
         self.fqbn = fqbn
         self._lock = RLock()
+        self._installing = False
         self._last_message = "Firmware has not been flashed from SoundMask yet."
         self._last_error: str | None = None
         self._last_action_at: str | None = None
         self._last_port: str | None = None
         self._last_log: str = ""
+
+    def _find_cli(self) -> str | None:
+        found = shutil.which("arduino-cli")
+        if found:
+            return found
+        candidates: list[Path] = []
+        if self.data_dir is not None:
+            candidates.append(self.data_dir / "bin" / "arduino-cli")
+        candidates.extend(
+            [
+                Path("/usr/local/bin/arduino-cli"),
+                Path("/opt/homebrew/bin/arduino-cli"),
+                Path.home() / ".local" / "bin" / "arduino-cli",
+            ]
+        )
+        for candidate in candidates:
+            if candidate.is_file() and candidate.stat().st_mode & 0o111:
+                return str(candidate)
+        return None
+
+    def _build_env(self) -> dict[str, str]:
+        import os
+
+        env = dict(os.environ)
+        if self.data_dir is not None:
+            arduino_data = self.data_dir / ".arduino15"
+            arduino_user = self.data_dir / "Arduino"
+            arduino_bin = self.data_dir / "bin"
+            env["HOME"] = str(self.data_dir)
+            env["ARDUINO_DIRECTORIES_DATA"] = str(arduino_data)
+            env["ARDUINO_DIRECTORIES_DOWNLOADS"] = str(arduino_data / "staging")
+            env["ARDUINO_DIRECTORIES_USER"] = str(arduino_user)
+            env["PATH"] = f"{arduino_bin}:{env.get('PATH', '')}"
+        return env
 
     def status(
         self,
@@ -386,10 +424,11 @@ class LightFirmwareManager:
     ) -> dict[str, Any]:
         ports = controller.available_ports()
         resolved_port = controller._resolve_port(settings, ports)
-        cli_path = shutil.which("arduino-cli")
+        cli_path = self._find_cli()
         return {
             "cli_available": bool(cli_path),
             "cli_path": cli_path,
+            "installing": self._installing,
             "fqbn": self.fqbn,
             "sketch_dir": str(self.sketch_dir),
             "resolved_port": resolved_port,
@@ -400,16 +439,111 @@ class LightFirmwareManager:
             "last_log": self._last_log,
         }
 
+    def install_toolchain_async(self) -> dict[str, Any]:
+        with self._lock:
+            if self._installing:
+                return {
+                    "ok": True,
+                    "message": "Flashing tools are already installing in the background. Refresh in a moment to check progress.",
+                }
+            self._installing = True
+            self._last_error = None
+            self._last_message = (
+                "Installing arduino-cli, ESP32-C3 core, and LED libraries in the background (takes ~2–5 minutes)..."
+            )
+            self._last_log = ""
+            thread = Thread(
+                target=self._run_install_worker,
+                name="soundmask-esp32-tools-install",
+                daemon=True,
+            )
+            thread.start()
+            return {"ok": True, "message": self._last_message}
+
+    def _run_install_worker(self) -> None:
+        try:
+            self.install_toolchain()
+        finally:
+            with self._lock:
+                self._installing = False
+
+    def install_toolchain(self) -> dict[str, Any]:
+        logs: list[str] = []
+        cli_path = self._find_cli()
+        if not cli_path:
+            bin_dir = (
+                self.data_dir / "bin"
+                if self.data_dir is not None
+                else Path.home() / ".local" / "bin"
+            )
+            bin_dir.mkdir(parents=True, exist_ok=True)
+            installer_cmd = [
+                "sh",
+                "-c",
+                f"curl -fsSL https://raw.githubusercontent.com/arduino/arduino-cli/master/install.sh | BINDIR={shlex.quote(str(bin_dir))} sh",
+            ]
+            install_res = self._run(installer_cmd)
+            if install_res.output:
+                logs.append(install_res.output)
+            if install_res.returncode != 0:
+                self._remember_failure(
+                    "Could not download arduino-cli. Check internet access or install it manually.",
+                    log_output="\n\n".join(logs),
+                )
+                return {"ok": False, "message": self._last_message}
+            cli_path = self._find_cli()
+            if not cli_path:
+                self._remember_failure(
+                    f"arduino-cli download finished, but the binary was not found in {bin_dir}.",
+                    log_output="\n\n".join(logs),
+                )
+                return {"ok": False, "message": self._last_message}
+
+        steps = [
+            ("Updating Arduino board index...", [cli_path, "core", "update-index"]),
+            ("Installing ESP32 board core (this may take a few minutes)...", [cli_path, "core", "install", "esp32:esp32"]),
+            (
+                "Installing Adafruit NeoPixel & ArduinoJson libraries...",
+                [cli_path, "lib", "install", "Adafruit NeoPixel", "ArduinoJson@6.21.5"],
+            ),
+        ]
+        for label, cmd in steps:
+            with self._lock:
+                self._last_message = label
+            res = self._run(cmd)
+            if res.output:
+                logs.append(res.output)
+            if res.returncode != 0:
+                self._remember_failure(
+                    f"Setup step failed: {label}",
+                    log_output="\n\n".join(logs),
+                )
+                return {"ok": False, "message": self._last_message}
+
+        with self._lock:
+            self._last_error = None
+            self._last_action_at = utcnow_iso()
+            self._last_log = "\n\n".join(logs)
+            self._last_message = (
+                "Flashing tools installed (arduino-cli, esp32:esp32, Adafruit NeoPixel, ArduinoJson). You can now click Flash ESP32-C3."
+            )
+        return {"ok": True, "message": self._last_message}
+
     def flash(
         self,
         settings: dict[str, Any],
         controller: LightController,
     ) -> dict[str, Any]:
         with self._lock:
-            cli_path = shutil.which("arduino-cli")
+            if self._installing:
+                return {
+                    "ok": False,
+                    "message": "Wait for flashing tools installation to finish before flashing.",
+                }
+            cli_path = self._find_cli()
             if not cli_path:
                 self._remember_failure(
-                    "Install arduino-cli on the appliance to flash the ESP32-C3 from SoundMask."
+                    "arduino-cli is not installed yet. Click 'Install Flashing Tools' below (or run install-pi.sh --esp32-only on a Pi)."
                 )
                 return {"ok": False, "message": self._last_message}
 
@@ -447,7 +581,7 @@ class LightFirmwareManager:
             compile_result = self._run(compile_command)
             if compile_result.returncode != 0:
                 self._remember_failure(
-                    "ESP32-C3 compile failed. Check that arduino-cli, the ESP32 board package, and required libraries are installed.",
+                    "ESP32-C3 compile failed. Click 'Install Flashing Tools' below to install/repair the ESP32 core and libraries.",
                     log_output=compile_result.output,
                 )
                 return {"ok": False, "message": self._last_message}
@@ -478,12 +612,14 @@ class LightFirmwareManager:
             return {"ok": True, "message": self._last_message}
 
     def _run(self, command: list[str]) -> "_CommandResult":
-        completed = subprocess.run(
-            command,
-            check=False,
-            capture_output=True,
-            text=True,
-        )
+        kwargs: dict[str, Any] = {
+            "check": False,
+            "capture_output": True,
+            "text": True,
+        }
+        if self.data_dir is not None:
+            kwargs["env"] = self._build_env()
+        completed = subprocess.run(command, **kwargs)
         output = "\n".join(
             part.strip()
             for part in [completed.stdout, completed.stderr]

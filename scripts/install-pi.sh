@@ -4,6 +4,7 @@
 #   curl -fsSL https://raw.githubusercontent.com/ProbablyModded/SoundMask_Pro/main/scripts/install-pi.sh | sudo bash
 # Options:
 #   --with-esp32      Install arduino-cli, ESP32 core, NeoPixel & ArduinoJson for in-app flashing
+#   --esp32-only      Only install/repair the ESP32-C3 flashing toolchain for the soundmask user
 #   --port PORT       Web UI port (default: 80)
 #   --hostname NAME   mDNS hostname (default: soundmask -> http://soundmask.local)
 #   --branch BRANCH   Git branch to track for auto-updates (default: main)
@@ -16,6 +17,7 @@ BRANCH="main"
 WEB_PORT="80"
 MDNS_HOST="soundmask"
 WITH_ESP32=0
+ESP32_ONLY=0
 UNINSTALL=0
 
 APP_ROOT="/opt/SoundMask"
@@ -30,6 +32,7 @@ SERVICE_NAME="soundmask.service"
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --with-esp32) WITH_ESP32=1; shift ;;
+    --esp32-only) WITH_ESP32=1; ESP32_ONLY=1; shift ;;
     --port) WEB_PORT="$2"; shift 2 ;;
     --hostname) MDNS_HOST="$2"; shift 2 ;;
     --branch) BRANCH="$2"; shift 2 ;;
@@ -83,6 +86,34 @@ if [[ "$UNINSTALL" -eq 1 ]]; then
   run_root systemctl daemon-reload
   run_root rm -rf "$APP_ROOT" "$PI_MARKER"
   log "Uninstalled. User data preserved at $DATA_ROOT (remove manually if desired)."
+  exit 0
+fi
+
+install_esp32_toolchain() {
+  log "Installing arduino-cli & ESP32-C3 libraries for user '$APP_USER'..."
+  if ! command -v arduino-cli >/dev/null 2>&1; then
+    curl -fsSL https://raw.githubusercontent.com/arduino/arduino-cli/master/install.sh | BINDIR=/usr/local/bin run_root sh
+  fi
+  run_root install -d -o "$APP_USER" -g "$APP_GROUP" -m 0750 \
+    "$DATA_ROOT/.arduino15" \
+    "$DATA_ROOT/.arduino15/staging" \
+    "$DATA_ROOT/Arduino"
+  run_as_app_user() {
+    run_root su -s /bin/sh "$APP_USER" -c \
+      "HOME='$DATA_ROOT' ARDUINO_DIRECTORIES_DATA='$DATA_ROOT/.arduino15' ARDUINO_DIRECTORIES_DOWNLOADS='$DATA_ROOT/.arduino15/staging' ARDUINO_DIRECTORIES_USER='$DATA_ROOT/Arduino' PATH='/usr/local/bin:/usr/bin:/bin' $1"
+  }
+  run_as_app_user 'arduino-cli core update-index'
+  run_as_app_user 'arduino-cli core install esp32:esp32'
+  run_as_app_user 'arduino-cli lib install "Adafruit NeoPixel" "ArduinoJson@6.21.5"'
+}
+
+if [[ "$ESP32_ONLY" -eq 1 ]]; then
+  if ! id -u "$APP_USER" >/dev/null 2>&1; then
+    echo "User '$APP_USER' does not exist yet. Run the full installer first with --with-esp32." >&2
+    exit 1
+  fi
+  install_esp32_toolchain
+  log "ESP32-C3 flashing tools are ready! Refresh SoundMask -> Lights to flash."
   exit 0
 fi
 
@@ -220,13 +251,7 @@ run_root "$APP_ROOT/.venv/bin/pip" install --no-cache-dir --upgrade "$APP_ROOT"
 
 # Optional ESP32-C3 flashing toolchain
 if [[ "$WITH_ESP32" -eq 1 ]]; then
-  log "Installing optional arduino-cli & ESP32-C3 libraries..."
-  if ! command -v arduino-cli >/dev/null 2>&1; then
-    curl -fsSL https://raw.githubusercontent.com/arduino/arduino-cli/master/install.sh | BINDIR=/usr/local/bin run_root sh
-  fi
-  run_root arduino-cli core update-index
-  run_root arduino-cli core install esp32:esp32
-  run_root arduino-cli lib install "Adafruit NeoPixel" "ArduinoJson"
+  install_esp32_toolchain
 fi
 
 # Configure mDNS hostname (http://soundmask.local)

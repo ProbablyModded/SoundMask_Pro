@@ -179,13 +179,13 @@
   </details>
 </form>
 
-<details class="panel collapsible-panel" {% if firmware_status.last_error %}open{% endif %}>
+<details class="panel collapsible-panel" {% if firmware_status.last_error or firmware_status.installing %}open{% endif %}>
   <summary class="collapsible-summary">
     <div>
       <strong>ESP32-C3 firmware update</strong>
       <span class="muted small-text">Flash the light controller chip directly over USB</span>
     </div>
-    <span class="status-pill{% if firmware_status.cli_available %} ok{% else %} neutral{% endif %}">{{ 'Ready' if firmware_status.cli_available else 'Optional' }}</span>
+    <span class="status-pill{% if firmware_status.installing %} warning{% elif firmware_status.cli_available %} ok{% else %} neutral{% endif %}">{{ 'Installing…' if firmware_status.installing else 'Ready' if firmware_status.cli_available else 'Needs setup' }}</span>
   </summary>
   <div class="collapsible-body stack">
   <div class="status-stack">
@@ -218,19 +218,33 @@
     </div>
   </section>
   {% endif %}
-  <form action="/lights/flash" method="post">
-    <input type="hidden" name="lights_enabled" value="{% if settings.lights_enabled %}on{% endif %}" />
-    <input type="hidden" name="lights_serial_port" value="{{ settings.lights_serial_port }}" />
-    <input type="hidden" name="lights_baud_rate" value="{{ settings.lights_baud_rate }}" />
-    <input type="hidden" name="lights_led_count" value="{{ settings.lights_led_count }}" />
-    <input type="hidden" name="lights_brightness_percent" value="{{ settings.lights_brightness_percent }}" />
-    <input type="hidden" name="lights_transition_ms" value="{{ settings.lights_transition_ms }}" />
-    {% for scene_key, scene_label in light_scenes %}
-    <input type="hidden" name="lights_{{ scene_key }}_color" value="{{ settings['lights_' ~ scene_key ~ '_color'] }}" />
-    <input type="hidden" name="lights_{{ scene_key }}_effect" value="{{ settings['lights_' ~ scene_key ~ '_effect'] }}" />
-    {% endfor %}
-    <button type="submit">Flash ESP32-C3</button>
-  </form>
+  <div class="button-row">
+    <form action="/lights/flash" method="post">
+      <input type="hidden" name="lights_enabled" value="{% if settings.lights_enabled %}on{% endif %}" />
+      <input type="hidden" name="lights_serial_port" value="{{ settings.lights_serial_port }}" />
+      <input type="hidden" name="lights_baud_rate" value="{{ settings.lights_baud_rate }}" />
+      <input type="hidden" name="lights_led_count" value="{{ settings.lights_led_count }}" />
+      <input type="hidden" name="lights_brightness_percent" value="{{ settings.lights_brightness_percent }}" />
+      <input type="hidden" name="lights_transition_ms" value="{{ settings.lights_transition_ms }}" />
+      {% for scene_key, scene_label in light_scenes %}
+      <input type="hidden" name="lights_{{ scene_key }}_color" value="{{ settings['lights_' ~ scene_key ~ '_color'] }}" />
+      <input type="hidden" name="lights_{{ scene_key }}_effect" value="{{ settings['lights_' ~ scene_key ~ '_effect'] }}" />
+      {% endfor %}
+      <button type="submit" {% if firmware_status.installing %}disabled{% endif %}>Flash ESP32-C3</button>
+    </form>
+    <form action="/lights/install-tools" method="post">
+      <button type="submit" class="secondary" {% if firmware_status.installing %}disabled{% endif %}>
+        {% if firmware_status.installing %}Installing…{% elif firmware_status.cli_available %}Repair / Update Flashing Tools{% else %}Install Flashing Tools{% endif %}
+      </button>
+    </form>
+  </div>
+  {% if not firmware_status.cli_available %}
+  <div class="note-card">
+    <strong>Manual setup option</strong>
+    <p class="muted small-text" style="margin: 0.25rem 0 0;">Click <strong>Install Flashing Tools</strong> above to set up <code>arduino-cli</code>, the <code>esp32:esp32</code> core, <code>Adafruit NeoPixel</code>, and <code>ArduinoJson</code> inside SoundMask automatically (takes ~2–5 min; refresh to check status). On a Raspberry Pi terminal you can also run:</p>
+    <pre class="firmware-log-output" style="margin-top: 0.45rem;">curl -fsSL https://raw.githubusercontent.com/ProbablyModded/SoundMask_Pro/main/scripts/install-pi.sh | sudo bash -s -- --esp32-only</pre>
+  </div>
+  {% endif %}
   {% if firmware_status.last_log %}
   <div class="note-card">
     <strong>Last flash log</strong>

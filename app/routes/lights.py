@@ -131,6 +131,14 @@ async def preview_lights(
     return RedirectResponse(url="/lights", status_code=303)
 
 
+@router.post("/install-tools")
+@login_required
+async def install_lights_tools(request: Request) -> RedirectResponse:
+    result = request.app.state.light_firmware.install_toolchain_async()
+    request.session["lights_message"] = str(result["message"])
+    return RedirectResponse(url="/lights", status_code=303)
+
+
 @router.post("/flash")
 @login_required
 async def flash_lights_controller(request: Request) -> RedirectResponse:

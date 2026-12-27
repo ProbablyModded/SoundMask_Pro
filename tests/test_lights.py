@@ -152,3 +152,36 @@ def test_light_firmware_manager_compiles_and_uploads(monkeypatch) -> None:
             "--fqbn",
             "esp32:esp32:esp32c3",
         ]
+
+
+def test_light_firmware_manager_installs_toolchain_into_data_dir(monkeypatch) -> None:
+    with TemporaryDirectory() as temp_dir:
+        data_dir = Path(temp_dir)
+        manager = LightFirmwareManager(data_dir=data_dir)
+        commands: list[list[str]] = []
+        envs: list[dict[str, str]] = []
+
+        monkeypatch.setattr("app.lights.shutil.which", lambda name: None)
+
+        def fake_run(command, check=False, capture_output=True, text=True, env=None):
+            commands.append(command)
+            envs.append(env or {})
+            if command[0] == "sh":
+                cli_bin = data_dir / "bin" / "arduino-cli"
+                cli_bin.parent.mkdir(parents=True, exist_ok=True)
+                cli_bin.write_text("#!/bin/sh\n", encoding="utf-8")
+                cli_bin.chmod(0o755)
+            return SimpleNamespace(returncode=0, stdout="ok", stderr="")
+
+        monkeypatch.setattr("app.lights.subprocess.run", fake_run)
+
+        result = manager.install_toolchain()
+
+        assert result["ok"] is True
+        assert len(commands) == 4
+        assert commands[1][1:] == ["core", "update-index"]
+        assert commands[2][1:] == ["core", "install", "esp32:esp32"]
+        assert commands[3][1:] == ["lib", "install", "Adafruit NeoPixel", "ArduinoJson@6.21.5"]
+        assert envs[1]["ARDUINO_DIRECTORIES_DATA"] == str(data_dir / ".arduino15")
+        assert envs[1]["ARDUINO_DIRECTORIES_USER"] == str(data_dir / "Arduino")
+        assert manager._find_cli() == str(data_dir / "bin" / "arduino-cli")

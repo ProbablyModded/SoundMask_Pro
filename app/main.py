@@ -74,7 +74,7 @@ sound_mixer = SoundMixManager(
     audio_profile_store=audio_profiles,
 )
 light_controller = LightController()
-light_firmware = LightFirmwareManager()
+light_firmware = LightFirmwareManager(data_dir=config.paths.root)
 scheduler = SoundMaskScheduler(
     database,
     audio,
