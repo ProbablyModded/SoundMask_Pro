@@ -5,6 +5,7 @@ import logging
 import shlex
 import shutil
 import subprocess
+import sys
 from datetime import datetime, timezone
 from pathlib import Path
 from threading import RLock, Thread
@@ -360,6 +361,20 @@ class LightController:
         return str(preferred[0]["device"])
 
 
+def _default_sketch_dir() -> Path:
+    relative = Path("firmware") / "esp32_c3_light_controller"
+    candidates = [
+        Path(__file__).resolve().parents[1] / relative,
+        Path(sys.prefix).parent / relative,
+        Path.cwd() / relative,
+        Path("/opt/SoundMask") / relative,
+    ]
+    for candidate in candidates:
+        if (candidate / "esp32_c3_light_controller.ino").is_file():
+            return candidate
+    return candidates[0]
+
+
 class LightFirmwareManager:
     def __init__(
         self,
@@ -368,11 +383,8 @@ class LightFirmwareManager:
         data_dir: Path | None = None,
         fqbn: str = "esp32:esp32:esp32c3",
     ) -> None:
-        self.sketch_dir = sketch_dir or (
-            Path(__file__).resolve().parents[1]
-            / "firmware"
-            / "esp32_c3_light_controller"
-        )
+        self._explicit_sketch_dir = sketch_dir is not None
+        self.sketch_dir = sketch_dir or _default_sketch_dir()
         self.data_dir = Path(data_dir) if data_dir is not None else None
         self.fqbn = fqbn
         self._lock = RLock()
@@ -425,6 +437,8 @@ class LightFirmwareManager:
         ports = controller.available_ports()
         resolved_port = controller._resolve_port(settings, ports)
         cli_path = self._find_cli()
+        if not self._explicit_sketch_dir and not self.sketch_dir.exists():
+            self.sketch_dir = _default_sketch_dir()
         return {
             "cli_available": bool(cli_path),
             "cli_path": cli_path,
@@ -547,6 +561,8 @@ class LightFirmwareManager:
                 )
                 return {"ok": False, "message": self._last_message}
 
+            if not self._explicit_sketch_dir and not self.sketch_dir.exists():
+                self.sketch_dir = _default_sketch_dir()
             if not self.sketch_dir.exists():
                 self._remember_failure(
                     f"Firmware sketch folder was not found at {self.sketch_dir}."

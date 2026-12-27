@@ -185,3 +185,24 @@ def test_light_firmware_manager_installs_toolchain_into_data_dir(monkeypatch) ->
         assert envs[1]["ARDUINO_DIRECTORIES_DATA"] == str(data_dir / ".arduino15")
         assert envs[1]["ARDUINO_DIRECTORIES_USER"] == str(data_dir / "Arduino")
         assert manager._find_cli() == str(data_dir / "bin" / "arduino-cli")
+
+
+def test_default_sketch_dir_finds_install_root_via_venv_prefix(monkeypatch) -> None:
+    from app.lights import _default_sketch_dir
+
+    with TemporaryDirectory() as temp_dir:
+        install_root = Path(temp_dir) / "SoundMask"
+        fake_venv = install_root / ".venv"
+        sketch_dir = install_root / "firmware" / "esp32_c3_light_controller"
+        sketch_dir.mkdir(parents=True, exist_ok=True)
+        (sketch_dir / "esp32_c3_light_controller.ino").write_text("// ok", encoding="utf-8")
+
+        fake_lights_py = fake_venv / "lib" / "python3.13" / "site-packages" / "app" / "lights.py"
+        fake_lights_py.parent.mkdir(parents=True, exist_ok=True)
+        fake_lights_py.write_text("", encoding="utf-8")
+
+        monkeypatch.setattr("app.lights.__file__", str(fake_lights_py))
+        monkeypatch.setattr("app.lights.sys.prefix", str(fake_venv))
+        monkeypatch.chdir(temp_dir)
+
+        assert _default_sketch_dir() == sketch_dir
